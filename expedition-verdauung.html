@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Expedition Verdauung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: Vollbild-3D-Spiel (Canvas, pixelig skaliert) mit gemütlichen Pixel-Panels darüber. Einheitlicher dunkler Look. */
+:root{
+  --night:#221a36;
+  --plum:#3b2d5c;
+  --plum-2:#4e3c78;
+  --ink:#2b1d3f;
+  --cream:#fff3dc;
+  --cream-2:#f6e2bf;
+  --orange:#ffb347;
+  --orange-2:#ff8a3d;
+  --pink:#ff7aa8;
+  --mint:#7fe0c4;
+  --lav:#b9a6ff;
+  --red:#e2485e;
+  --font-display:"Pixelify Sans", "Courier New", monospace;
+  --font-body:"Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important;}
+html,body{height:100%;}
+body{background:var(--night);color:var(--cream);font-family:var(--font-body);font-size:16px;overflow:hidden;}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:var(--night);}
+button{font-family:var(--font-display);cursor:pointer;}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:3px;}
+
+/* ---------- Pixel-Panels ---------- */
+.panel{background:var(--cream);color:var(--ink);border:4px solid var(--ink);box-shadow:0 0 0 4px var(--cream-2),0 0 0 8px var(--ink),0 14px 0 4px rgba(0,0,0,.35);border-radius:4px;}
+.panel-s{background:rgba(34,26,54,.86);border:3px solid var(--ink);box-shadow:0 0 0 2px var(--plum-2);border-radius:4px;color:var(--cream);}
+.btn{background:var(--orange);color:var(--ink);border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink);padding:.6em 1.2em;font-size:1.05rem;font-weight:700;border-radius:4px;letter-spacing:.02em;transition:transform .08s, box-shadow .08s, background .15s;}
+.btn:hover{background:#ffc66e;}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink);}
+.btn.ghost{background:var(--cream-2);}
+.btn.big{font-size:1.4rem;padding:.7em 1.6em;}
+.btn.mint{background:var(--mint);}
+
+/* ---------- Screens ---------- */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;
+  padding:calc(env(safe-area-inset-top,0px) + 20px) max(16px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 20px) max(16px, env(safe-area-inset-left,0px));z-index:20;}
+#title{background:radial-gradient(ellipse at 50% 40%, rgba(59,45,92,.35), rgba(34,26,54,.88) 75%);}
+.title-wrap{display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;max-width:900px;}
+.chip{font-family:var(--font-display);font-size:.95rem;background:var(--plum);color:var(--lav);border:3px solid var(--ink);padding:.35em .9em;border-radius:4px;letter-spacing:.04em;}
+.logo{margin:0;line-height:.95;font-family:var(--font-display);font-weight:700;display:flex;flex-direction:column;align-items:center;}
+.logo span{display:block;font-size:clamp(2.8rem, 10vw, 6.4rem);
+  filter:drop-shadow(4px 0 0 var(--ink)) drop-shadow(-4px 0 0 var(--ink)) drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 -4px 0 var(--ink)) drop-shadow(0 8px 0 #140e22);}
+.logo .l1{background:linear-gradient(180deg,#fff0c2 0%,#ffd27a 45%,#ff9a4a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.logo .l2{background:linear-gradient(180deg,#e6dcff 0%,#b9a6ff 55%,#8c74e8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.ribbon{margin:0;font-family:var(--font-display);font-size:clamp(1rem,2.6vw,1.3rem);background:var(--cream);color:var(--ink);border:3px solid var(--ink);padding:.45em 1.1em;border-radius:6px;box-shadow:0 5px 0 var(--ink);text-wrap:balance;}
+.ribbon b{color:var(--orange-2);}
+.hint-small{margin:0;color:var(--lav);font-size:.9rem;}
+
+/* Charakterwahl */
+.sel{max-width:1000px;width:100%;padding:28px clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:18px;}
+.sel h2,.brief h2,.endp h2,.jr h2{font-family:var(--font-display);font-size:clamp(1.6rem,4vw,2.3rem);margin:0;color:var(--ink);text-wrap:balance;}
+.sel > p{margin:0;max-width:62ch;line-height:1.5;}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+@media (min-width:1040px){.cards{grid-template-columns:repeat(4,minmax(0,1fr));}.sel{max-width:1180px;}}
+@media (max-width:540px){.cards{grid-template-columns:1fr;}}
+.ccard{background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:4px;box-shadow:0 6px 0 var(--ink);padding:16px;text-align:left;display:flex;flex-direction:column;gap:10px;font-family:var(--font-body);transition:transform .12s, background .12s;position:relative;}
+.ccard:hover,.ccard:focus-visible{transform:translateY(-4px);background:#fff;}
+.ccard .ic{height:96px;display:flex;align-items:center;justify-content:center;background:var(--plum);border:3px solid var(--ink);border-radius:4px;}
+.ccard .nm{font-family:var(--font-display);font-size:1.6rem;font-weight:700;line-height:1;}
+.ccard .ty{font-family:var(--font-display);font-size:.95rem;color:#7a4fd0;letter-spacing:.03em;}
+.ccard p{margin:0;font-size:.95rem;line-height:1.45;}
+.ccard .st{font-size:.85rem;background:var(--cream-2);border-radius:3px;padding:.35em .6em;}
+.ccard .done{position:absolute;top:-12px;right:-10px;background:var(--mint);border:3px solid var(--ink);font-family:var(--font-display);font-size:.85rem;padding:.15em .5em;border-radius:4px;}
+
+/* Briefing */
+.brief{max-width:880px;width:100%;padding:26px clamp(16px,3vw,34px);display:flex;flex-direction:column;gap:16px;}
+.brief-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;}
+.brief-grid > div{min-width:0;}
+.brief h3{font-family:var(--font-display);margin:0 0 8px;font-size:1.2rem;color:#7a4fd0;}
+.brief ul{margin:0;padding-left:1.2em;line-height:1.5;display:flex;flex-direction:column;gap:4px;}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:.95rem;}
+kbd{font-family:var(--font-display);background:var(--ink);color:var(--cream);border-radius:3px;padding:.1em .45em;font-size:.9rem;white-space:nowrap;box-shadow:0 2px 0 #000;}
+.brief .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;}
+.who{display:flex;gap:12px;align-items:center;background:var(--plum);color:var(--cream);border:3px solid var(--ink);border-radius:4px;padding:10px 14px;}
+.who .ic{flex:none;}
+.who b{font-family:var(--font-display);font-size:1.2rem;}
+@media (max-width:700px){.brief-grid{grid-template-columns:1fr;}}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;font-family:var(--font-display);}
+#hud > *{pointer-events:auto;}
+.hud-tl{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:calc(env(safe-area-inset-left,0px) + 12px);padding:8px 12px;display:flex;gap:10px;align-items:center;max-width:46vw;}
+.hud-tl .txt{min-width:0;}
+#hChar{font-size:1.15rem;font-weight:700;color:var(--orange);}
+#hForm{font-family:var(--font-body);font-size:.85rem;color:var(--cream);line-height:1.25;}
+.hud-tr{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:52vw;}
+.pill{background:rgba(34,26,54,.86);border:3px solid var(--ink);box-shadow:0 0 0 2px var(--plum-2);padding:5px 10px;border-radius:4px;font-size:1rem;white-space:nowrap;}
+.pill.star{color:#ffd76b;}
+.hbtn{background:var(--cream);color:var(--ink);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);padding:4px 10px;border-radius:4px;font-size:.95rem;}
+.hbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink);}
+#banner{position:absolute;top:18%;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;width:max-content;max-width:92vw;}
+#banner.show{opacity:1;}
+#bName{font-size:clamp(2rem,6vw,3.6rem);font-weight:700;color:var(--cream);filter:drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(0 6px 0 #140e22);}
+#bSub{display:inline-block;margin-top:8px;font-size:1.05rem;background:var(--cream);color:var(--ink);border:3px solid var(--ink);padding:.2em .8em;border-radius:4px;}
+#obj{position:absolute;top:calc(env(safe-area-inset-top,0px) + 74px);right:calc(env(safe-area-inset-right,0px) + 12px);width:min(290px,44vw);padding:10px 12px;}
+.obj-h{font-size:1rem;color:var(--orange);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;}
+.obj-h span{color:var(--lav);font-size:.85rem;}
+#objList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-family:var(--font-body);font-size:.88rem;line-height:1.3;}
+#objList li{display:flex;gap:8px;align-items:flex-start;}
+#objList li .bx{flex:none;width:16px;height:16px;border:2px solid var(--lav);border-radius:2px;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:.7rem;line-height:1;}
+#objList li.ok{color:#a7f0d8;}
+#objList li.ok .bx{background:var(--mint);border-color:var(--mint);color:var(--ink);}
+#objList li.gate{color:#ffd76b;}
+#prompt{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);transform:translateX(-50%);background:var(--cream);color:var(--ink);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);padding:.45em 1em;border-radius:4px;font-size:1.1rem;white-space:nowrap;animation:bob 1.2s ease-in-out infinite;}
+#prompt kbd{margin-right:6px;}
+@keyframes bob{50%{transform:translate(-50%,-4px);}}
+#toast{position:absolute;left:50%;top:34%;transform:translateX(-50%);background:var(--mint);color:var(--ink);border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink);padding:.6em 1.2em;border-radius:4px;font-size:1.15rem;text-align:center;max-width:90vw;pointer-events:none;}
+#toast small{display:block;font-family:var(--font-body);font-size:.9rem;margin-top:2px;}
+#track{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:min(760px,92vw);height:34px;}
+#trackBar{display:flex;height:100%;border:3px solid var(--ink);border-radius:4px;overflow:hidden;box-shadow:0 0 0 2px var(--plum-2);}
+#trackBar div{height:100%;display:flex;align-items:center;justify-content:center;font-size:.78rem;color:var(--ink);font-weight:600;border-right:2px solid var(--ink);overflow:hidden;white-space:nowrap;opacity:.55;}
+#trackBar div.cur{opacity:1;}
+#trackBar div:last-child{border-right:0;}
+#trackMarker{position:absolute;top:-12px;width:14px;height:14px;margin-left:-7px;background:var(--orange);border:3px solid var(--ink);transform:rotate(45deg);transition:left .15s linear;}
+
+/* ---------- Dialog ---------- */
+#dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:min(820px,calc(100vw - 32px));z-index:30;padding:18px 22px 14px;cursor:pointer;}
+#dlg .dh{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
+#dlgName{font-family:var(--font-display);font-size:1.4rem;font-weight:700;}
+#dlgTag{font-family:var(--font-display);font-size:.85rem;background:var(--ink);color:var(--cream);padding:.15em .55em;border-radius:3px;letter-spacing:.04em;}
+#dlgDot{width:18px;height:18px;border:3px solid var(--ink);border-radius:3px;}
+#dlgText{font-size:1.08rem;line-height:1.55;min-height:3.2em;max-width:70ch;}
+#dlgMore{text-align:right;font-family:var(--font-display);font-size:.9rem;color:#7a4fd0;margin-top:6px;}
+#dlg.pflege{background:#e3fff4;}
+#dlg.pflege #dlgTag{background:#1f8a6a;}
+#dlg.fx{background:#fff0c9;}
+
+/* ---------- Quiz ---------- */
+.modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.6);
+  padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 16px) max(16px, env(safe-area-inset-left,0px));overflow:auto;}
+.quiz{max-width:720px;width:100%;padding:22px clamp(16px,3vw,28px);display:flex;flex-direction:column;gap:14px;}
+.quiz .qh{font-family:var(--font-display);font-size:.95rem;color:#7a4fd0;letter-spacing:.04em;}
+#qText{font-family:var(--font-display);font-size:clamp(1.2rem,3vw,1.55rem);line-height:1.25;margin:0;text-wrap:balance;}
+#qOpts{display:grid;gap:10px;}
+.qopt{text-align:left;font-family:var(--font-body);font-size:1rem;font-weight:700;background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:4px;box-shadow:0 4px 0 var(--ink);padding:.7em .9em;display:flex;gap:10px;align-items:baseline;}
+.qopt .n{font-family:var(--font-display);background:var(--ink);color:var(--cream);border-radius:3px;padding:0 .4em;flex:none;}
+.qopt:hover:not(:disabled){background:#fff;}
+.qopt.right{background:var(--mint);}
+.qopt.wrong{background:#ffb3bf;text-decoration:line-through;opacity:.8;}
+.qopt:disabled{cursor:default;}
+#qFb{font-size:1rem;line-height:1.5;min-height:1.5em;}
+#qFb.good{background:#e3fff4;border:3px solid var(--ink);border-radius:4px;padding:.6em .8em;}
+#qFb.bad{color:#b0213a;font-weight:700;}
+.quiz .row{display:flex;justify-content:flex-end;}
+
+/* ---------- Journal / Menü / Ende ---------- */
+.jr{max-width:1020px;width:100%;padding:22px clamp(16px,3vw,30px);display:flex;flex-direction:column;gap:14px;max-height:100%;}
+.jr .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
+.jscroll{overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px;min-height:0;}
+.forms{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--font-display);}
+.forms .f{background:var(--plum);color:var(--cream);border:2px solid var(--ink);padding:.2em .6em;border-radius:3px;}
+.forms .ar{color:#7a4fd0;}
+.jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+.jcard{background:#fffaf0;border:3px solid var(--ink);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.jcard .jt{display:flex;justify-content:space-between;gap:6px;align-items:baseline;}
+.jcard h4{margin:0;font-family:var(--font-display);font-size:1.1rem;}
+.jcard .tg{font-family:var(--font-display);font-size:.75rem;background:var(--ink);color:var(--cream);padding:.1em .45em;border-radius:3px;white-space:nowrap;}
+.jcard .loc{font-size:.8rem;color:#7a4fd0;font-weight:700;}
+.jcard p{margin:0;font-size:.9rem;line-height:1.45;}
+.jcard .pf{background:#e3fff4;border-left:4px solid #1f8a6a;padding:.4em .6em;font-size:.85rem;}
+.jempty{font-size:1rem;color:#6b5a86;}
+.menu{max-width:420px;width:100%;padding:22px;display:flex;flex-direction:column;gap:12px;}
+.menu h2{margin:0 0 4px;font-family:var(--font-display);}
+.menu .btn{width:100%;}
+.endp{max-width:900px;width:100%;padding:24px clamp(16px,3vw,32px);display:flex;flex-direction:column;gap:16px;}
+.stats{display:flex;gap:12px;flex-wrap:wrap;}
+.stat{background:var(--plum);color:var(--cream);border:3px solid var(--ink);border-radius:4px;padding:8px 14px;font-family:var(--font-display);}
+.stat b{display:block;font-size:1.6rem;color:var(--orange);font-variant-numeric:tabular-nums;}
+.journey{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.journey li{display:grid;grid-template-columns:150px 1fr;gap:10px;background:#fffaf0;border:2px solid var(--ink);border-radius:3px;padding:6px 10px;font-size:.95rem;}
+.journey li .w{font-family:var(--font-display);color:#7a4fd0;}
+@media (max-width:560px){.journey li{grid-template-columns:1fr;gap:2px;}}
+.endp .row{display:flex;gap:12px;flex-wrap:wrap;}
+
+/* ---------- Touch ---------- */
+#touch{position:fixed;inset:auto 0 0 0;z-index:15;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-end;
+  padding:0 max(12px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 60px) max(12px, env(safe-area-inset-left,0px));}
+#touch .pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:4px;pointer-events:auto;}
+#touch .rpad{display:flex;flex-direction:column;gap:8px;pointer-events:auto;align-items:flex-end;}
+.tb{width:54px;height:54px;background:rgba(255,243,220,.85);color:var(--ink);border:3px solid var(--ink);border-radius:6px;font-size:1.3rem;touch-action:none;user-select:none;-webkit-user-select:none;}
+.tb.e{width:76px;height:76px;background:var(--orange);font-size:1.6rem;}
+@media (prefers-reduced-motion: reduce){#prompt{animation:none;}#banner{transition:none;}}
+@media (max-width:640px){#obj{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 270px);right:8px;width:min(240px,60vw);font-size:.8rem;} .hud-tl{max-width:60vw;} #hForm{font-size:.75rem;}}
+</style>
+
+<canvas id="game" aria-label="3D-Welt des Verdauungstrakts"></canvas>
+
+<!-- Titel -->
+<div id="title" class="screen">
+  <div class="title-wrap">
+    <div class="chip">Pflegeausbildung · 1. Ausbildungsjahr · Anatomie &amp; Physiologie</div>
+    <h1 class="logo"><span class="l1">Expedition</span><span class="l2">Verdauung</span></h1>
+    <p class="ribbon">✦ Vom Mund bis in den Dickdarm – <b>als Nährstoff unterwegs</b> ✦</p>
+    <button class="btn big" id="btnStart">▶ Expedition starten</button>
+    <p class="hint-small">Am besten mit Tastatur spielen · auf Tablets per Touch steuerbar</p>
+  </div>
+</div>
+
+<!-- Charakterwahl -->
+<div id="select" class="screen" hidden>
+  <div class="panel sel">
+    <h2>Wähle deine Figur</h2>
+    <p>Jeder Nährstoff erlebt die Reise durch den Verdauungstrakt anders: andere Enzyme, andere Orte, andere Wege ins Blut. Die Kamerakapsel Nova wird nicht verdaut – sie fliegt als Forschungssonde durch alle Abschnitte und beobachtet.</p>
+    <div class="cards" id="cards"></div>
+  </div>
+</div>
+
+<!-- Briefing -->
+<div id="brief" class="screen" hidden>
+  <div class="panel brief">
+    <div class="who" id="briefWho"></div>
+    <div class="brief-grid">
+      <div>
+        <h3>Deine Lernziele</h3>
+        <ul>
+          <li>Du benennst die Abschnitte des Verdauungstrakts in der richtigen Reihenfolge.</li>
+          <li>Du erklärst, wo und durch welche Enzyme dein Nährstoff gespalten wird.</li>
+          <li>Du beschreibst, was die Hormone Gastrin, Sekretin und Cholezystokinin bewirken.</li>
+          <li>Du erklärst, wie die Endprodukte resorbiert werden und wohin sie gelangen.</li>
+          <li>Du verknüpfst das Wissen mit der Pflegepraxis (z. B. Reflux, Laktoseintoleranz, Obstipation).</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Steuerung</h3>
+        <div class="keys">
+          <span><kbd>W</kbd> <kbd>S</kbd></span><span>vorwärts / rückwärts</span>
+          <span><kbd>A</kbd> <kbd>D</kbd></span><span>nach links / rechts</span>
+          <span><kbd>Leertaste</kbd> <kbd>Shift</kbd></span><span>nach oben / unten</span>
+          <span><kbd>E</kbd></span><span>sprechen, weiter, Tor öffnen</span>
+          <span><kbd>J</kbd></span><span>Journal mit Wissenskarten</span>
+          <span><kbd>Esc</kbd></span><span>Menü</span>
+        </div>
+        <h3 style="margin-top:14px">So funktioniert’s</h3>
+        <ul>
+          <li>Figuren mit <b>!</b> haben eine Aufgabe für dich.</li>
+          <li>Schließmuskeln öffnen sich nach einem <b>Wissens-Check</b>.</li>
+          <li>Richtig beim ersten Versuch = <b>1 Stern</b>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="btnBack">Anderen Nährstoff wählen</button>
+      <button class="btn big" id="btnGo">Los geht’s!</button>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" hidden>
+  <div class="hud-tl panel-s"><div id="hIcon"></div><div class="txt"><div id="hChar"></div><div id="hForm"></div></div></div>
+  <div class="hud-tr">
+    <span class="pill star" id="hStars">★ 0/5</span>
+    <span class="pill" id="hCards">Karten 0</span>
+    <button class="hbtn" id="btnJournal">Journal</button>
+    <button class="hbtn" id="btnMenu">Menü</button>
+  </div>
+  <div id="banner"><div id="bName"></div><div id="bSub"></div></div>
+  <div id="obj" class="panel-s"><div class="obj-h">Auftrag <span id="objSec"></span></div><ul id="objList"></ul></div>
+  <div id="prompt" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="track"><div id="trackBar"></div><div id="trackMarker"></div></div>
+</div>
+
+<!-- Dialog -->
+<div id="dlg" class="panel" hidden>
+  <div class="dh"><span id="dlgDot"></span><span id="dlgName"></span><span id="dlgTag"></span></div>
+  <div id="dlgText"></div>
+  <div id="dlgMore">weiter ▸ <kbd>E</kbd></div>
+</div>
+
+<!-- Quiz -->
+<div id="quiz" class="modal" hidden>
+  <div class="panel quiz">
+    <div class="qh" id="qHead">WISSENS-CHECK</div>
+    <p id="qText"></p>
+    <div id="qOpts"></div>
+    <div id="qFb"></div>
+    <div class="row"><button class="btn" id="qNext" hidden>Weiter ▸</button></div>
+  </div>
+</div>
+
+<!-- Journal -->
+<div id="journal" class="modal" hidden>
+  <div class="panel jr">
+    <div class="top"><h2>Journal · Wissenskarten</h2><button class="btn ghost" id="jClose">Schließen</button></div>
+    <div class="jscroll" id="jBody"></div>
+  </div>
+</div>
+
+<!-- Menü -->
+<div id="menu" class="modal" hidden>
+  <div class="panel menu">
+    <h2>Pause</h2>
+    <button class="btn" id="mResume">Weiterspielen</button>
+    <button class="btn ghost" id="mPixel">Pixel-Look: an</button>
+    <button class="btn ghost" id="mSound">Ton: an</button>
+    <button class="btn ghost" id="mRestart">Anderen Nährstoff wählen</button>
+  </div>
+</div>
+
+<!-- Ende -->
+<div id="end" class="modal" hidden>
+  <div class="panel endp">
+    <h2 id="endTitle">Geschafft!</h2>
+    <p id="endText" style="margin:0;line-height:1.5"></p>
+    <div class="stats" id="endStats"></div>
+    <h3 style="margin:0;font-family:var(--font-display);color:#7a4fd0">Deine Reise</h3>
+    <ul class="journey" id="endJourney"></ul>
+    <div class="row">
+      <button class="btn" id="eAgain">Mit anderem Nährstoff spielen</button>
+      <button class="btn ghost" id="eJournal">Wissenskarten ansehen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Touch -->
+<div id="touch" hidden>
+  <div class="pad">
+    <span></span><button class="tb" data-k="w" aria-label="vorwärts">▲</button><span></span>
+    <button class="tb" data-k="a" aria-label="links">◀</button><button class="tb" data-k="s" aria-label="rückwärts">▼</button><button class="tb" data-k="d" aria-label="rechts">▶</button>
+    <span></span><span></span><span></span>
+  </div>
+  <div class="rpad">
+    <button class="tb" data-k="up" aria-label="nach oben">⤒</button>
+    <button class="tb" data-k="down" aria-label="nach unten">⤓</button>
+    <button class="tb e" id="tE" aria-label="Aktion">E</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+const V3 = THREE.Vector3;
+const $ = id => document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+let seed=7; const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+const CH=['kh','pr','fe','ks'];
+
+/* =====================================================================
+   INHALTE
+   ===================================================================== */
+const CHARS={
+  kh:{name:'Stärki',type:'Kohlenhydrat · Stärke',color:'#ffe39a',from:'Brot, Kartoffeln, Nudeln, Reis',
+      desc:'Eine lange Kette aus Glukose-Bausteinen. Deine Spaltung beginnt schon im Mund.',start:'Spaltung startet im Mund',
+      forms:['Stärke (lange Glukosekette)','Dextrine (kürzere Ketten)','Maltose (Zweifachzucker)','Glukose (Einfachzucker)','Ballaststoff-Rest']},
+  pr:{name:'Prota',type:'Eiweiß · Protein',color:'#ff8f8f',from:'Ei, Fisch, Milch, Hülsenfrüchte',
+      desc:'Eine gefaltete Kette aus Aminosäuren. Deine Spaltung beginnt im Magen.',start:'Spaltung startet im Magen',
+      forms:['Protein (gefaltet)','Protein (denaturiert)','Polypeptide','Oligopeptide','Aminosäuren','Unverdauter Eiweißrest']},
+  fe:{name:'Lipo',type:'Fett · Triglycerid',color:'#ffd34d',from:'Butter, Öl, Nüsse, Käse',
+      desc:'Glycerin mit drei Fettsäuren. Wasser mag dich nicht – deine Hauptspaltung passiert im Dünndarm.',start:'Hauptspaltung im Dünndarm',
+      forms:['Fetttropfen (Triglycerid)','Emulgierte Fetttröpfchen','Mizelle (Monoglycerid + Fettsäuren)','Kleiner Fettrest']},
+  ks:{name:'Nova',type:'Nano-Sonde · Kapselendoskop',color:'#b9a6ff',from:'der Endoskopie-Abteilung',
+      desc:'Eine schluckbare Kamerakapsel. Du wirst nicht verdaut – du fliegst durch alle Abschnitte und beobachtest, was mit der Nahrung passiert.',start:'Forschungsflug: wird nicht verdaut',
+      forms:['Kapselendoskop (Kamera läuft)']}
+};
+
+const SECTIONS=[
+  {id:'mund', name:'Mundhöhle', short:'Mund', sub:'Cavitas oris · hier beginnt die Verdauung', s0:0, s1:70, wall:0xd85c78, fog:0x4a1832, peri:0, tc:'#ff9fb6'},
+  {id:'oeso', name:'Speiseröhre', short:'Speiseröhre', sub:'Ösophagus · ca. 25 cm', s0:70, s1:180, wall:0xcf7482, fog:0x3d1a2c, peri:3, tc:'#ffc1c5'},
+  {id:'magen',name:'Magen', short:'Magen', sub:'Gaster · pH 1–2', s0:180, s1:320, wall:0xec8a64, fog:0x3f1d1c, peri:0, tc:'#ffb38a'},
+  {id:'duo',  name:'Zwölffingerdarm', short:'Duodenum', sub:'Duodenum · ca. 25–30 cm', s0:320, s1:400, wall:0xe0a560, fog:0x35261a, peri:1.4, tc:'#ffd27a'},
+  {id:'duenn',name:'Dünndarm', short:'Dünndarm', sub:'Jejunum & Ileum · ca. 3–5 m', s0:400, s1:580, wall:0xf09ba0, fog:0x3c1a28, peri:1.6, tc:'#ffb3c1'},
+  {id:'dick', name:'Dickdarm', short:'Dickdarm', sub:'Kolon & Rektum · ca. 1,5 m', s0:580, s1:760, wall:0xb06c80, fog:0x2a1a26, peri:1.1, tc:'#d9a3c4'}
+];
+const L=760;
+
+/* Figuren (NPCs). need = für wen Pflicht · req = Mindest-Form · fx = neue Form */
+const NPCS=[
+ {id:'zahn',s:18,a:205,rf:.5,kind:'tooth',color:0xfff6e8,name:'Backenzahn Bruno',tag:'Zahn',need:['kh','pr','fe','ks'],
+  text:{all:['Willkommen in der Mundhöhle! Ich bin ein Backenzahn. Ein Erwachsener hat 32 Zähne. Wir zerkleinern die Nahrung mechanisch – so wird ihre Oberfläche größer und die Enzyme können besser angreifen.',
+             'Die Zunge vermischt alles mit Speichel und formt einen gleitfähigen Bissen, den Bolus. Darum gilt: gründlich kauen!']},
+  pflege:'Menschen mit Kauproblemen, fehlenden Zähnen oder schlecht sitzender Zahnprothese brauchen ggf. eine angepasste Kostform (z. B. weiche oder pürierte Kost). Die Prothese gehört zur täglichen Mundpflege dazu.'},
+ {id:'speichel',s:28,a:330,rf:.5,kind:'cell',color:0x8fd3ff,name:'Speicheldrüse Saliva',tag:'Drüse',need:['kh','pr','fe','ks'],
+  text:{all:['Es gibt drei große Speicheldrüsen-Paare: Ohrspeicheldrüse (Parotis), Unterkieferdrüse und Unterzungendrüse. Zusammen bilden sie etwa 1–1,5 Liter Speichel pro Tag.',
+             'Speichel ist vor allem Wasser. Er enthält Schleimstoffe (Muzine) zum Gleitfähigmachen, Lysozym gegen Bakterien und das Enzym α-Amylase. Sein pH-Wert liegt um 7.']},
+  pflege:'Ohne Kauen (z. B. bei Nahrungskarenz oder Sondenernährung) sinkt der Speichelfluss: Es drohen Soor und Parotitis. Prophylaxe: regelmäßige Mundpflege und – wenn erlaubt – den Speichelfluss anregen, z. B. durch Kauen.'},
+ {id:'amylase',s:38,a:40,rf:.45,kind:'enzyme',color:0x6ec6ff,name:'α-Amylase (Ptyalin)',tag:'Enzym',need:['kh'],fx:{kh:1},
+  text:{kh:['Hallo Stärki! Ich bin die Speichel-Amylase. Ich spalte deine lange Glukosekette an den α-1,4-glykosidischen Bindungen – schnipp, schnapp!',
+            'Jetzt bist du in kürzere Stücke zerlegt: Dextrine und etwas Maltose. Darum schmeckt Brot süßlich, wenn man es lange kaut.'],
+        pr:['Dich kann ich leider nicht spalten – ich bin auf Stärke spezialisiert.','Enzyme arbeiten nach dem Schlüssel-Schloss-Prinzip: Jedes Enzym passt nur zu seinem eigenen Substrat. Eiweiße werden im Mund nur mechanisch zerkleinert.'],
+        fe:['Fett? Nicht mein Fachgebiet! Ich spalte nur Stärke.','Enzyme arbeiten nach dem Schlüssel-Schloss-Prinzip: Jedes Enzym passt nur zu seinem eigenen Substrat. Für dich ist meine Kollegin, die Zungengrund-Lipase, zuständig.']}},
+ {id:'zlipase',s:50,a:150,rf:.45,kind:'enzyme',color:0xffd34d,name:'Zungengrund-Lipase',tag:'Enzym',need:['fe'],
+  text:{fe:['Hallo Lipo! Ich werde von Drüsen am Zungengrund gebildet. Im Mund fange ich an – richtig aktiv werde ich aber erst im sauren Magen.',
+            'Ich spalte nur einen kleinen Teil deiner Fettsäuren ab. Bei Säuglingen ist meine Arbeit wichtiger als bei Erwachsenen. Die Hauptarbeit macht später die Pankreas-Lipase.'],
+        kh:['Ich bin eine Lipase und spalte Fette. Für dich bin ich nicht zuständig – frag die α-Amylase!'],
+        pr:['Ich bin eine Lipase und spalte Fette. Für dich bin ich nicht zuständig.']}},
+
+ {id:'peri',s:115,a:90,rf:.45,kind:'muscle',color:0xe0475e,name:'Peristaltik-Welle Peri',tag:'Muskulatur',need:['kh','pr','fe','ks'],
+  text:{all:['Ich bin eine Peristaltik-Welle! Ring- und Längsmuskeln ziehen sich nacheinander zusammen und schieben dich durch die etwa 25 cm lange Speiseröhre – in nur 5 bis 10 Sekunden.',
+             'Das klappt sogar im Liegen. Verdaut wird hier nichts: Schleimdrüsen machen den Weg nur schön gleitfähig.'],
+        kh:['Übrigens: Die Speichel-Amylase in deinem Bissen arbeitet hier noch ein kleines bisschen weiter.']}},
+ {id:'schleim',s:150,a:250,rf:.45,kind:'cell',color:0xf2e8ff,name:'Schleimdrüse',tag:'Drüse',need:[],
+  text:{all:['Ich bin eine Schleimdrüse der Speiseröhre. Mein Schleim schützt die Wand und lässt dich gut gleiten.','Die Speiseröhre ist innen mit unverhorntem Plattenepithel ausgekleidet – robust gegen Reibung, aber nicht gegen Säure.']}},
+
+ {id:'beleg',s:205,a:30,rf:.5,kind:'cell',color:0xffa24d,name:'Belegzelle',tag:'Zelle',need:['kh','pr','fe','ks'],fx:{pr:1},
+  text:{all:['Willkommen im Magen! Ich bin eine Belegzelle (Parietalzelle) und produziere Salzsäure (HCl). Der Magensaft hat dadurch einen pH-Wert von 1–2 – richtig sauer!',
+             'Die Säure tötet Keime ab und aktiviert Pepsin. Außerdem bilde ich den Intrinsic Factor: Ohne ihn kann Vitamin B12 später im Ileum nicht aufgenommen werden.'],
+        pr:['Und du, Prota, wirst jetzt denaturiert: Die Säure zerstört deine räumliche Faltung. Du entfaltest dich – so kommen die Enzyme besser an deine Bindungen heran.'],
+        kh:['Für dich, Stärki, heißt das: Die Säure inaktiviert die Speichel-Amylase. Deine Spaltung macht Pause, bis du im Zwölffingerdarm ankommst.'],
+        fe:['Dich lässt die Säure chemisch fast in Ruhe. Die kräftigen Magenbewegungen kneten dich aber durch und vermischen dich mit dem Speisebrei.']},
+  pflege:'Nach einer Magenentfernung (Gastrektomie) fehlt der Intrinsic Factor. Vitamin B12 muss dann lebenslang gespritzt werden – sonst droht eine Anämie.'},
+ {id:'haupt',s:225,a:160,rf:.5,kind:'cell',color:0xb48cff,name:'Hauptzelle',tag:'Zelle',need:['pr','fe'],
+  text:{all:['Ich bin eine Hauptzelle. Ich bilde Pepsinogen – eine inaktive Vorstufe. Erst die Salzsäure macht daraus das aktive Enzym Pepsin.','Warum zuerst inaktiv? So verdaue ich mich nicht selbst!'],
+        fe:['Für dich wichtig: Ich bilde auch die Magenlipase. Zusammen mit der Zungengrund-Lipase werden im Magen etwa 10–30 % der Fette angespalten. Die Hauptarbeit folgt im Dünndarm.']}},
+ {id:'gastrin',s:240,a:270,rf:.4,kind:'hormone',color:0xffc94d,name:'Gastrin',tag:'Hormon',need:['kh','pr','fe','ks'],
+  text:{all:['Ich bin Gastrin, ein Hormon aus den G-Zellen im Magenausgang (Antrum). Wenn Nahrung den Magen dehnt und Eiweiß ankommt, werde ich ins Blut ausgeschüttet.',
+             'Meine Botschaft: Mehr Salzsäure! Mehr Magenbewegung! Hormone sind Botenstoffe: Sie reisen mit dem Blut und wirken nur an Zellen mit passenden Rezeptoren.']}},
+ {id:'pepsin',s:258,a:80,rf:.45,kind:'enzyme',color:0xe24b5b,name:'Pepsin',tag:'Enzym',need:['pr'],req:{pr:1},fx:{pr:2},
+  notReady:'Du bist noch zu fest gefaltet! Lass dich erst von der Belegzelle mit Salzsäure denaturieren.',
+  text:{pr:['Frisch aktiviert und bereit! Ich bin eine Protease und spalte deine entfaltete Eiweißkette in kleinere Stücke: Polypeptide.','Ich arbeite nur im sauren Milieu richtig gut. Im Zwölffingerdarm übernehmen meine Kollegen aus der Bauchspeicheldrüse.'],
+        kh:['Ich bin Pepsin, eine Protease – ich spalte nur Eiweiße. Für dich habe ich nichts zu tun.'],
+        fe:['Ich bin Pepsin, eine Protease – ich spalte nur Eiweiße. Für dich habe ich nichts zu tun.']}},
+ {id:'neben',s:272,a:200,rf:.5,kind:'cell',color:0xd8f0ff,name:'Nebenzelle',tag:'Zelle',need:[],
+  text:{all:['Ich bin eine Nebenzelle. Ich bilde Schleim und Bikarbonat. Diese Schutzschicht liegt wie ein Film auf der Magenwand – sonst würde sich der Magen selbst verdauen.']},
+  pflege:'Wird die Schutzschicht geschwächt – z. B. durch Schmerzmittel wie Ibuprofen oder ASS (NSAR), Stress oder das Bakterium Helicobacter pylori –, können Entzündungen und Magengeschwüre entstehen. Achte auf Oberbauchschmerzen und Teerstuhl.'},
+ {id:'ghrelin',s:292,a:320,rf:.4,kind:'hormone',color:0x9ee6a0,name:'Ghrelin',tag:'Hormon',need:[],
+  text:{all:['Ich bin Ghrelin, das Hungerhormon. Ich werde vor allem bei leerem Magen gebildet und melde dem Gehirn: Hunger!','Nach dem Essen sinkt mein Spiegel. Für das Sättigungsgefühl sorgen dann andere Signale, z. B. die Dehnung der Magenwand.']}},
+
+ {id:'sekretin',s:332,a:60,rf:.45,kind:'hormone',color:0x5ee0d0,name:'Sekretin',tag:'Hormon',need:['kh','pr','fe','ks'],
+  text:{all:['Hier ist der Zwölffingerdarm, das Duodenum. Ich bin Sekretin, ein Hormon aus seiner Wand.',
+             'Saurer Speisebrei? Alarm! Ich bringe die Bauchspeicheldrüse dazu, viel Bikarbonat auszuschütten. Das neutralisiert die Säure – die Enzyme hier arbeiten nur im neutralen bis leicht basischen Bereich (pH ca. 7–8).']}},
+ {id:'cck',s:345,a:200,rf:.45,kind:'hormone',color:0xff7ad9,name:'Cholezystokinin (CCK)',tag:'Hormon',need:['kh','pr','fe','ks'],
+  text:{all:['Ich bin Cholezystokinin, kurz CCK. Ich werde ausgeschüttet, wenn Fett und Eiweiß im Zwölffingerdarm ankommen.',
+             'Meine Befehle: Gallenblase, zieh dich zusammen! Bauchspeicheldrüse, gib deine Enzyme frei! Und Magen: bitte langsamer entleeren.']}},
+ {id:'galle',s:358,a:300,rf:.45,kind:'bile',color:0x7bd36a,name:'Gallensäure Bili',tag:'Galle',need:['fe'],fx:{fe:1},
+  text:{fe:['Hallo Lipo! Galle wird in der Leber gebildet und in der Gallenblase gespeichert. Sie fließt an der Papilla Vateri in den Zwölffingerdarm – genau hier.',
+            'Wir Gallensäuren sind Emulgatoren: Wir zerteilen dich in viele winzige Tröpfchen – wie Spülmittel in fettigem Wasser. So bekommt die Lipase viel mehr Angriffsfläche!'],
+        kh:['Ich bin eine Gallensäure. Ich emulgiere Fette – Galle selbst enthält keine Verdauungsenzyme. Für dich bin ich nicht zuständig.'],
+        pr:['Ich bin eine Gallensäure. Ich emulgiere Fette – Galle selbst enthält keine Verdauungsenzyme. Für dich bin ich nicht zuständig.']},
+  pflege:'Bei einem Gallenstau (z. B. durch Gallensteine) gelangt keine Galle in den Darm: Der Stuhl wird hell (lehmfarben), der Urin dunkel, die Haut evtl. gelb (Ikterus). Fettreiche Mahlzeiten lösen oft Koliken aus.'},
+ {id:'pamylase',s:370,a:100,rf:.45,kind:'enzyme',color:0x4f9dff,name:'Pankreas-Amylase',tag:'Enzym',need:['kh'],req:{kh:1},fx:{kh:2},
+  text:{kh:['Da bist du ja, Stärki! Ich komme mit dem Pankreassaft aus der Bauchspeicheldrüse.','Ich setze fort, was die Speichel-Amylase begonnen hat: Ich zerlege deine Dextrine in Zweifachzucker – vor allem Maltose.'],
+        pr:['Ich bin die Pankreas-Amylase und spalte Kohlenhydrate. Der Pankreassaft enthält aber auch Enzyme für dich – such sie hier im Zwölffingerdarm!'],
+        fe:['Ich bin die Pankreas-Amylase und spalte Kohlenhydrate. Der Pankreassaft enthält aber auch eine Lipase für dich – such sie hier!']}},
+ {id:'trypsin',s:382,a:220,rf:.45,kind:'enzyme',color:0xff8a3d,name:'Trypsin & Chymotrypsin',tag:'Enzyme',need:['pr'],req:{pr:2},fx:{pr:3},
+  notReady:'Du bist noch zu groß! Hol dir zuerst im Magen die Behandlung durch Salzsäure und Pepsin.',
+  text:{pr:['Wir kommen als inaktive Vorstufen aus der Bauchspeicheldrüse, z. B. als Trypsinogen. Erst das Darmenzym Enteropeptidase aktiviert uns – hier im Darm.',
+            'Jetzt geht’s los: Wir spalten deine Polypeptide in kurze Oligopeptide. Die Carboxypeptidase knabbert zusätzlich einzelne Aminosäuren vom Ende ab.'],
+        kh:['Wir sind Proteasen aus der Bauchspeicheldrüse. Kohlenhydrate lassen wir in Ruhe.'],
+        fe:['Wir sind Proteasen aus der Bauchspeicheldrüse. Fette lassen wir in Ruhe.']},
+  pflege:'Werden die Pankreasenzyme schon in der Bauchspeicheldrüse aktiv, verdaut sie sich selbst: akute Pankreatitis – mit starken, oft gürtelförmigen Oberbauchschmerzen. Ein Notfall!'},
+ {id:'lipase',s:392,a:340,rf:.45,kind:'enzyme',color:0xffb03b,name:'Pankreas-Lipase',tag:'Enzym',need:['fe'],req:{fe:1},fx:{fe:2},
+  notReady:'Du bist noch ein großer Fetttropfen – da komme ich kaum an dich heran! Lass dich zuerst von der Gallensäure emulgieren.',
+  text:{fe:['Schön emulgiert! Ich bin die Pankreas-Lipase – mit meiner Helferin Colipase. Ich spalte von deinem Triglycerid zwei Fettsäuren ab.',
+            'Übrig bleiben ein Monoglycerid und zwei freie Fettsäuren. Zusammen mit Gallensäuren bildet ihr Mizellen: winzige Transportkugeln, die zur Darmwand schwimmen.'],
+        kh:['Ich spalte Fette. Für dich ist die Pankreas-Amylase zuständig.'],
+        pr:['Ich spalte Fette. Für dich sind Trypsin und Chymotrypsin zuständig.']}},
+
+ {id:'zotte',s:415,a:90,rf:.45,kind:'villus',color:0xff9fb6,name:'Darmzotte Villa',tag:'Zotte',need:['kh','pr','fe','ks'],
+  text:{all:['Willkommen im Dünndarm: Jejunum und Ileum, zusammen etwa 3–5 Meter lang. Ich bin eine Darmzotte – siehst du meine vielen Freundinnen an der Wand?',
+             'Ringfalten (Kerckring-Falten), Zotten und Mikrovilli vergrößern die Oberfläche auf rund 200 m² – fast so groß wie ein Tennisplatz. Hier wird der größte Teil der Nährstoffe resorbiert.']}},
+ {id:'maltase',s:440,a:210,rf:.45,kind:'enzyme',color:0x9cf07a,name:'Maltase & Co.',tag:'Enzyme',need:['kh'],req:{kh:2},fx:{kh:3},
+  text:{kh:['Wir sitzen direkt am Bürstensaum der Darmzellen. Ich, die Maltase, spalte deine Maltose in zwei Glukose-Moleküle.',
+            'Meine Kolleginnen: Die Saccharase spaltet Haushaltszucker in Glukose und Fruktose, die Laktase spaltet Milchzucker in Glukose und Galaktose.'],
+        pr:['Wir Bürstensaum-Enzyme spalten Zweifachzucker. Deine Peptidasen findest du gleich weiter vorn.'],
+        fe:['Wir Bürstensaum-Enzyme spalten Zweifachzucker – dafür bist du nicht der richtige Typ.']},
+  pflege:'Fehlt Laktase, gelangt Milchzucker unverdaut in den Dickdarm. Bakterien vergären ihn: Blähungen, Bauchschmerzen und Durchfall – eine Laktoseintoleranz.'},
+ {id:'peptidase',s:465,a:330,rf:.45,kind:'enzyme',color:0xff6f91,name:'Peptidasen',tag:'Enzyme',need:['pr'],req:{pr:3},fx:{pr:4},
+  text:{pr:['Wir Peptidasen sitzen am Bürstensaum: Aminopeptidasen und Dipeptidasen. Wir spalten deine Oligopeptide in einzelne Aminosäuren sowie Di- und Tripeptide.','Jetzt bist du klein genug, um von einer Darmzelle aufgenommen zu werden!'],
+        kh:['Wir spalten nur Peptide – also Eiweißstücke.'],fe:['Wir spalten nur Peptide – also Eiweißstücke.']}},
+ {id:'enterozyt',s:500,a:90,rf:.45,kind:'cell',color:0xffc2a8,name:'Enterozyt Ento',tag:'Darmzelle',need:['kh','pr','fe','ks'],req:{kh:3,pr:4,fe:2},fx:{kh:4,pr:5,fe:3},absorb:true,
+  notReady:'Du bist noch zu groß für mich! Nur die kleinsten Bausteine kann ich aufnehmen. Lass dich zuerst von den Enzymen weiter spalten.',
+  text:{kh:['Ich bin eine Darmzelle mit Mikrovilli. Glukose nehme ich zusammen mit Natrium über den Transporter SGLT1 auf. Dann geht es ins Blut und über die Pfortader zur Leber.',
+            'Der allergrößte Teil von dir ist jetzt resorbiert! Weiter in den Dickdarm reist nur, was Menschen nicht spalten können: Ballaststoffe wie Zellulose und resistente Stärke. Die begleitest du jetzt.'],
+        pr:['Ich bin eine Darmzelle mit Mikrovilli. Aminosäuren nehme ich über spezielle Transporter auf. Dann geht es ins Blut und über die Pfortader zur Leber.',
+            'Die Leber baut daraus z. B. Plasmaproteine wie Albumin. Fast alles von dir ist jetzt resorbiert – nur ein kleiner unverdauter Eiweißrest reist weiter in den Dickdarm. Den begleitest du jetzt.'],
+        fe:['Ich bin eine Darmzelle mit Mikrovilli. Aus der Mizelle nehme ich Monoglycerid und Fettsäuren auf und baue sie wieder zu Triglyceriden zusammen.',
+            'Verpackt in Chylomikronen gehen sie in die Lymphe (Chylusgefäß) und erst über den Milchbrustgang ins Blut – an der Leber vorbei. Über 95 % von dir sind resorbiert. Ein winziger Rest reist weiter.']},
+  pflege:'Die Pfortader bringt das nährstoffreiche Blut aus dem Darm zuerst zur Leber. Darum wirken manche Medikamente als Tablette schwächer als gespritzt: Die Leber baut einen Teil schon beim ersten Durchgang ab (First-Pass-Effekt).'},
+ {id:'ileum',s:540,a:250,rf:.45,kind:'cell',color:0xd7a6ff,name:'Ileum-Zelle',tag:'Darmzelle',need:[],
+  text:{all:['Ich arbeite im letzten Dünndarm-Abschnitt, dem Ileum. Hier werden Vitamin B12 (mit dem Intrinsic Factor aus dem Magen) und die Gallensäuren aufgenommen.','Die Gallensäuren reisen zurück zur Leber und werden wiederverwendet: der enterohepatische Kreislauf.']}},
+
+ {id:'appendix',s:592,a:250,rf:.5,kind:'cell',color:0xc79bd9,name:'Wurmfortsatz (Appendix)',tag:'Organ',need:[],
+  text:{all:['Der Dickdarm beginnt mit dem Blinddarm (Zäkum). An ihm hänge ich: der Wurmfortsatz. Ich bin reich an Lymphgewebe und gehöre zum Immunsystem.']},
+  pflege:'Eine Blinddarmentzündung (Appendizitis) beginnt oft mit Schmerzen um den Nabel, die in den rechten Unterbauch wandern – dazu Übelkeit und Fieber. Immer ärztlich abklären lassen!'},
+ {id:'bakterien',s:620,a:60,rf:.5,kind:'bacteria',color:0x7ee0c8,name:'Darmbakterien-Crew',tag:'Darmflora',need:['kh','pr','fe','ks'],
+  text:{all:['Hallo! Wir sind die Darmflora – im Dickdarm leben rund 100 Billionen Bakterien. Wir schützen vor Krankheitserregern und bilden z. B. Vitamin K.'],
+        kh:['Endlich Ballaststoffe! Wir fermentieren dich zu kurzkettigen Fettsäuren wie Butyrat – der Lieblingsenergie der Dickdarmzellen. Dabei entstehen auch Gase.','Ballaststoffe binden außerdem Wasser, machen den Stuhl weicher und regen die Darmbewegung an.'],
+        pr:['Unverdautes Eiweiß zersetzen wir durch Fäulnis. Dabei entstehen u. a. Ammoniak und der typische Stuhlgeruch.','Das Ammoniak gelangt ins Blut und wird in der Leber zu Harnstoff entgiftet, den die Nieren ausscheiden.'],
+        fe:['Mit Fett können wir kaum etwas anfangen. Normalerweise enthält der Stuhl nur sehr wenig Fett.']},
+  pflege:{all:'Antibiotika können die Darmflora stören – Durchfall ist eine häufige Nebenwirkung. Beobachte Häufigkeit und Beschaffenheit des Stuhls und dokumentiere sie.',
+          fe:'Viel Fett im Stuhl (Fettstuhl, Steatorrhö: glänzend, voluminös, übelriechend) weist auf Störungen von Bauchspeicheldrüse, Galle oder Dünndarm hin – beobachten und dokumentieren!'}},
+ {id:'wasser',s:660,a:180,rf:.5,kind:'cell',color:0x6fb7ff,name:'Kolonozyt Aqua',tag:'Darmzelle',need:['kh','pr','fe','ks'],
+  text:{all:['Ich bin eine Dickdarmzelle. Meine Hauptaufgabe: Wasser und Natrium zurückholen. Aus etwa 1–1,5 Litern Darminhalt pro Tag werden so rund 100–200 g Stuhl.','Je länger der Stuhl im Dickdarm bleibt, desto mehr Wasser wird entzogen – und desto härter wird er.']},
+  pflege:'Obstipationsprophylaxe: ausreichend trinken (wenn erlaubt), ballaststoffreiche Kost, Bewegung und den Stuhldrang nicht unterdrücken. Bei Durchfall verliert der Körper dagegen viel Wasser und Elektrolyte – die Flüssigkeitsbilanz im Blick behalten!'},
+ {id:'becher',s:705,a:300,rf:.5,kind:'cell',color:0xe8e0ff,name:'Becherzelle',tag:'Zelle',need:[],
+  text:{all:['Ich bin eine Becherzelle. Ich bilde Schleim, damit der eingedickte Stuhl gut durch den Dickdarm gleitet und die Darmwand geschützt bleibt.']}}
+];
+
+/* Schließmuskeln / Tore mit Wissens-Check */
+const GATES=[
+ {id:'g1',s:68,name:'Kehldeckel',tag:'Schluckreflex',
+  text:{all:['Ich bin der Kehldeckel (Epiglottis). Beim Schlucken verschließe ich die Luftröhre. So rutschst du in die Speiseröhre und nicht in die Lunge.','Das Schlucken startest du willkürlich – danach läuft der Schluckreflex automatisch ab. Beantworte meine Frage, dann geht’s los!']},
+  pflege:'Bei Schluckstörungen (Dysphagie), z. B. nach einem Schlaganfall, besteht Aspirationsgefahr. Beim Essen: aufrecht sitzen, Kopf leicht nach vorn neigen, kleine Bissen, Zeit lassen – und auf Husten oder eine „gurgelnde“ Stimme achten.',
+  quiz:{kh:{q:'Was passiert mit Stärke im Mund?',o:['Die α-Amylase spaltet sie in kürzere Ketten.','Pepsin spaltet sie in Aminosäuren.','Sie wird schon ins Blut aufgenommen.','Die Galle emulgiert sie.'],e:'Richtig! Die Speichel-Amylase (Ptyalin) beginnt die Stärkespaltung bereits im Mund – es entstehen Dextrine und Maltose.'},
+        pr:{q:'Welche Verdauung erfährt Eiweiß im Mund?',o:['Nur mechanische Zerkleinerung durch das Kauen.','Spaltung durch die α-Amylase.','Denaturierung durch Salzsäure.','Spaltung durch Trypsin.'],e:'Richtig! Im Mund gibt es kein eiweißspaltendes Enzym. Die chemische Eiweißverdauung beginnt erst im Magen.'},
+        fe:{q:'Welches Enzym beginnt in geringem Umfang mit der Fettspaltung?',o:['Die Zungengrund-Lipase','Die α-Amylase','Das Pepsin','Die Maltase'],e:'Richtig! Die Zungengrund-Lipase startet im Mund und arbeitet vor allem im Magen weiter. Die Hauptarbeit leistet später die Pankreas-Lipase.'}}},
+ {id:'g2',s:178,name:'Kardia',tag:'unterer Ösophagussphinkter',
+  text:{all:['Ich bin die Kardia, der untere Schließmuskel der Speiseröhre. Ich öffne mich, damit du in den Magen kommst – und schließe mich dann wieder.','So verhindere ich, dass saurer Mageninhalt zurück in die Speiseröhre fließt.']},
+  pflege:'Schließt die Kardia nicht richtig, kommt es zu Reflux mit Sodbrennen. Hilfreich: Oberkörper hoch lagern, mehrere kleine Mahlzeiten, nicht direkt nach dem Essen hinlegen.',
+  quiz:{kh:{q:'Was ist die Hauptaufgabe der Speiseröhre?',o:['Den Bissen durch Peristaltik zum Magen transportieren.','Stärke in Glukose spalten.','Glukose ins Blut aufnehmen.','Galle produzieren.'],e:'Richtig! Die Speiseröhre transportiert nur – durch wellenförmige Muskelkontraktionen, die Peristaltik.'},
+        pr:{q:'Wie lang ist die Speiseröhre bei Erwachsenen ungefähr?',o:['ca. 25 cm','ca. 5 cm','ca. 1 m','ca. 3 m'],e:'Richtig! Die Speiseröhre ist etwa 25 cm lang und verbindet Rachen und Magen.'},
+        fe:{q:'Welche Aufgabe hat die Kardia?',o:['Sie verhindert den Rückfluss von Mageninhalt in die Speiseröhre.','Sie bildet Salzsäure.','Sie emulgiert Fette.','Sie verschließt beim Schlucken die Luftröhre.'],e:'Richtig! Die Kardia ist der untere Ösophagussphinkter. Schließt sie schlecht, entsteht Reflux.'}}},
+ {id:'g3',s:318,name:'Pylorus',tag:'Magenpförtner',
+  text:{all:['Ich bin der Magenpförtner (Pylorus), ein kräftiger Ringmuskel. Ich lasse den Speisebrei (Chymus) nur portionsweise in den Zwölffingerdarm.'],
+        kh:['Kohlenhydratreicher Speisebrei verlässt den Magen am schnellsten – oft schon nach 1–2 Stunden.'],
+        pr:['Eiweißreiche Kost bleibt mittellang im Magen.'],
+        fe:['Fettreiche Kost bleibt am längsten im Magen – mehrere Stunden. Darum macht fettes Essen lange satt.']},
+  pflege:'Vor Operationen gilt meist eine Nüchternzeit: Feste Nahrung braucht Stunden, bis der Magen leer ist. Ein voller Magen erhöht bei der Narkose das Aspirationsrisiko.',
+  quiz:{kh:{q:'Warum stoppt die Kohlenhydrat-Spaltung im Magen?',o:['Die Salzsäure inaktiviert die Speichel-Amylase.','Pepsin baut die Amylase zu Glukose um.','Im Magen gibt es keine Flüssigkeit.','Die Galle blockiert die Amylase.'],e:'Richtig! Im sauren Magen (pH 1–2) verliert die Speichel-Amylase ihre Wirkung. Weiter geht es erst im Zwölffingerdarm.'},
+        pr:{q:'Wie wird Pepsinogen zu aktivem Pepsin?',o:['Durch die Salzsäure im Magen.','Durch die Galle.','Durch den Speichel.','Durch das Hormon Insulin.'],e:'Richtig! Die Hauptzellen bilden Pepsinogen, die Salzsäure der Belegzellen aktiviert es zu Pepsin.'},
+        fe:{q:'Welcher Nährstoff bleibt am längsten im Magen?',o:['Fett','Kohlenhydrate','Wasser','Alle bleiben gleich lang.'],e:'Richtig! Fettreiche Mahlzeiten verweilen am längsten im Magen – CCK bremst zusätzlich die Magenentleerung.'}}},
+ {id:'g4',s:578,name:'Bauhin-Klappe',tag:'Ileozäkalklappe',
+  text:{all:['Ich bin die Ileozäkalklappe (Bauhin-Klappe). Ich trenne Dünndarm und Dickdarm.','Ich lasse den Darminhalt nur in eine Richtung durch – so wandern die vielen Bakterien des Dickdarms nicht zurück in den Dünndarm.']},
+  quiz:{kh:{q:'In welcher Form werden Kohlenhydrate ins Blut aufgenommen?',o:['Als Einfachzucker, z. B. Glukose.','Als Stärke.','Als Maltose.','Als Dextrine.'],e:'Richtig! Nur Einfachzucker (Monosaccharide) können resorbiert werden. Über die Pfortader gelangen sie zur Leber.'},
+        pr:{q:'In welcher Form werden Eiweiße hauptsächlich resorbiert?',o:['Als Aminosäuren sowie Di- und Tripeptide.','Als vollständige Proteine.','Als lange Polypeptide.','Als Mizellen.'],e:'Richtig! Nur die kleinsten Bausteine werden aufgenommen – und gelangen über die Pfortader zur Leber.'},
+        fe:{q:'Wie gelangen die meisten Fette nach der Resorption in den Körper?',o:['Als Chylomikronen über die Lymphe.','Direkt über die Pfortader zur Leber.','Als Glukose ins Blut.','Gar nicht – sie werden ausgeschieden.'],e:'Richtig! Die Darmzellen verpacken die Fette in Chylomikronen. Diese gehen in die Lymphe und über den Milchbrustgang ins Blut.'}}},
+ {id:'g5',s:752,name:'Rektum',tag:'Ziel · Schließmuskel',final:true,
+  text:{all:['Du hast das Rektum (Mastdarm) erreicht! Hier wird der Stuhl gesammelt. Wird die Wand gedehnt, entsteht Stuhldrang: der Defäkationsreflex.','Der innere Schließmuskel arbeitet unwillkürlich, den äußeren kann man willentlich steuern. Zeit für den letzten Wissens-Check!']},
+  quiz:{kh:{q:'Was machen Darmbakterien aus Ballaststoffen?',o:['Durch Fermentation entstehen kurzkettige Fettsäuren und Gase.','Sie bauen daraus Glukose für das Blut.','Sie bilden daraus Galle.','Sie bilden daraus Pepsin.'],e:'Richtig! Die kurzkettigen Fettsäuren (z. B. Butyrat) ernähren die Dickdarmzellen. Die Gase erklären Blähungen nach ballaststoffreichem Essen.'},
+        pr:{q:'Was ist die Hauptaufgabe des Dickdarms?',o:['Wasser und Elektrolyte resorbieren.','Eiweiße mit Pepsin spalten.','Salzsäure bilden.','Fette emulgieren.'],e:'Richtig! Der Dickdarm entzieht dem Darminhalt Wasser und Natrium und dickt ihn zu Stuhl ein.'},
+        fe:{q:'Worauf kann ein Fettstuhl (Steatorrhö) hinweisen?',o:['Auf eine Störung von Bauchspeicheldrüse, Galle oder Dünndarm.','Auf eine besonders gesunde Ernährung.','Auf zu viel Wasser im Dickdarm.','Auf eine Störung der Speiseröhre.'],e:'Richtig! Fehlen Lipase oder Galle oder ist die Dünndarmschleimhaut geschädigt, wird Fett nicht resorbiert und landet im Stuhl.'}}}
+];
+
+/* Texte & Fragen für die Kamerakapsel Nova (Beobachterin) */
+const KS_TEXT={
+ amylase:['Ich bin die Speichel-Amylase, ein Enzym. Ich spalte Stärke in kürzere Ketten (Dextrine) und Maltose – die Kohlenhydrat-Verdauung beginnt also schon im Mund.','Dich, kleine Kapsel, kann ich nicht spalten: Enzyme passen nach dem Schlüssel-Schloss-Prinzip nur zu ihrem eigenen Substrat.'],
+ zlipase:['Ich bin die Zungengrund-Lipase. Ich spalte einen kleinen Teil der Fette an – richtig aktiv werde ich erst im sauren Magen.'],
+ pepsin:['Ich bin Pepsin. Die Salzsäure hat mich aus der Vorstufe Pepsinogen aktiviert. Ich spalte denaturierte Eiweiße in Polypeptide.'],
+ galle:['Ich bin eine Gallensäure. Galle wird in der Leber gebildet und in der Gallenblase gespeichert. Ich emulgiere Fette in winzige Tröpfchen, damit die Lipase angreifen kann. Enzyme enthalte ich keine.'],
+ pamylase:['Ich bin die Pankreas-Amylase aus der Bauchspeicheldrüse. Ich spalte Dextrine weiter zu Maltose.'],
+ trypsin:['Wir sind Trypsin und Chymotrypsin aus der Bauchspeicheldrüse. Die Enteropeptidase der Darmwand aktiviert uns, dann spalten wir Polypeptide in Oligopeptide.'],
+ lipase:['Ich bin die Pankreas-Lipase mit meiner Helferin Colipase. Ich spalte Triglyceride in ein Monoglycerid und zwei freie Fettsäuren. Mit Gallensäuren entstehen daraus Mizellen.'],
+ maltase:['Wir sind Bürstensaum-Enzyme: Die Maltase spaltet Maltose in zwei Glukose, die Saccharase Haushaltszucker in Glukose und Fruktose, die Laktase Milchzucker in Glukose und Galaktose.'],
+ peptidase:['Wir Peptidasen am Bürstensaum spalten Oligopeptide in einzelne Aminosäuren sowie Di- und Tripeptide.'],
+ enterozyt:['Ich bin eine Darmzelle. Du bist viel zu groß für mich, Kapsel – aber schau zu: Glukose und Aminosäuren nehme ich auf, sie gehen ins Blut und über die Pfortader zur Leber.','Fette baue ich wieder zu Triglyceriden zusammen und verpacke sie in Chylomikronen, die in die Lymphe gehen. Übrigens: Die Kapselendoskopie wird vor allem eingesetzt, um den Dünndarm zu untersuchen.'],
+ bakterien:['Eine Kapsel! Dich können wir nicht zersetzen. Ballaststoffe fermentieren wir zu kurzkettigen Fettsäuren und Gasen, unverdautes Eiweiß zersetzen wir durch Fäulnis.'],
+ g1:['Du bist eine Kamerakapsel, etwa so groß wie eine große Tablette (rund 1 × 2,5 cm). Patientinnen und Patienten schlucken dich mit etwas Wasser – dann filmst du den ganzen Weg.']
+};
+const KS_PFLEGE={
+ g1:'Vor einer Kapselendoskopie: Nüchternheit und Darmvorbereitung nach ärztlicher Anordnung. Bei Schluckstörungen ist das Schlucken der Kapsel riskant – vorher Rücksprache halten.',
+ g5:'Nach einer Kapselendoskopie: Ausscheidung der Kapsel beobachten. Bis sie sicher ausgeschieden ist, darf kein MRT erfolgen. Bauchschmerzen, Übelkeit oder Erbrechen können auf eine steckengebliebene Kapsel hinweisen – sofort melden!'
+};
+const KS_QUIZ={
+ g1:{q:'Wo beginnt die chemische Verdauung der Kohlenhydrate?',o:['Im Mund durch die α-Amylase.','Im Magen durch Pepsin.','Im Dickdarm durch Bakterien.','In der Speiseröhre durch Galle.'],e:'Richtig! Die Speichel-Amylase spaltet Stärke schon im Mund in kürzere Ketten.'},
+ g2:{q:'Wie wird der Bissen durch die Speiseröhre transportiert?',o:['Durch Peristaltik – wellenförmige Muskelkontraktionen.','Durch Flimmerhärchen.','Nur durch die Schwerkraft.','Durch die Salzsäure.'],e:'Richtig! Die Peristaltik funktioniert sogar im Liegen.'},
+ g3:{q:'Welche Zellen der Magenschleimhaut bilden die Salzsäure?',o:['Die Belegzellen (Parietalzellen)','Die Hauptzellen','Die Nebenzellen','Die Becherzellen'],e:'Richtig! Belegzellen bilden Salzsäure und den Intrinsic Factor. Hauptzellen bilden Pepsinogen, Nebenzellen Schleim und Bikarbonat.'},
+ g4:{q:'Welches Hormon lässt die Gallenblase sich zusammenziehen?',o:['Cholezystokinin (CCK)','Gastrin','Ghrelin','Sekretin'],e:'Richtig! CCK lässt die Gallenblase kontrahieren und die Bauchspeicheldrüse Enzyme freisetzen. Sekretin sorgt für das Bikarbonat.'},
+ g5:{q:'Was ist die Hauptaufgabe des Dickdarms?',o:['Wasser und Elektrolyte resorbieren.','Eiweiße mit Pepsin spalten.','Galle bilden.','Fette emulgieren.'],e:'Richtig! Der Dickdarm entzieht dem Darminhalt Wasser und Natrium und dickt ihn zu Stuhl ein.'}
+};
+
+/* =====================================================================
+   GEOMETRIE DES VERDAUUNGSTRAKTS
+   ===================================================================== */
+const RK=[[0,9],[6,13],[55,12],[62,6],[68,3.4],[73,5],[174,5],[178,3.2],[184,6],[205,18],[245,22],[290,16],[310,7],[318,3.2],[324,7],[398,7],[404,6.5],[574,6.5],[578,3.4],[584,10],[600,11.5],[740,10.5],[752,8],[760,7]];
+function Rb(s){s=clamp(s,0,L);for(let i=0;i<RK.length-1;i++){const a=RK[i],b=RK[i+1];if(s<=b[0])return lerp(a[1],b[1],smooth((s-a[0])/(b[0]-a[0])));}return RK[RK.length-1][1];}
+function shp(s){const m=s<56?1:s>64?0:1-smooth((s-56)/8);return [1+0.3*m,1-0.24*m];}
+function secAt(s){for(let i=0;i<SECTIONS.length;i++)if(s<SECTIONS[i].s1)return i;return SECTIONS.length-1;}
+function fold(s,th){
+  switch(SECTIONS[secAt(s)].id){
+    case 'mund': return 1-(Math.sin(th)>0.4?0.035*Math.max(0,Math.sin(s*1.4)):0);
+    case 'oeso': return 1-0.14*Math.pow(Math.max(0,Math.cos(th*7)),2);
+    case 'magen':return 1+0.07*Math.sin(th*11+1.5*Math.sin(s*0.06));
+    case 'duo': case 'duenn': return 1-0.16*Math.pow(Math.max(0,Math.sin(s*0.85)),6);
+    case 'dick': return 1-0.17*Math.pow(Math.abs(Math.cos(s*Math.PI/15)),12)-0.06*Math.pow(Math.max(0,Math.cos(3*th)),24);
+  }
+  return 1;
+}
+function curv(s){
+  if(s<58) return [0,0];
+  if(s<88) return [-0.052,0];
+  if(s<172) return [0,0.006*Math.sin(s*0.08)];
+  if(s<196) return [0,0.03];
+  if(s<312) return [0.012,0.005];
+  if(s<322) return [0,0];
+  if(s<400) return [0.01,-0.034];
+  if(s<580) return [0.05*Math.sin(s/9),0.045*Math.cos(s/13)];
+  if(s<620) return [0.038,0];
+  if(s<670) return [0,0];
+  if(s<705) return [0,0.044];
+  return [0,0];
+}
+const P=[],T=[],N=[],B=[];
+(function buildPath(){
+  const p=new V3(0,0,0),t=new V3(0,0,-1),n=new V3(0,1,0);
+  for(let i=0;i<=L+1;i++){
+    P.push(p.clone());T.push(t.clone());N.push(n.clone());
+    const b=new V3().crossVectors(t,n);B.push(b);
+    const k=curv(i);
+    p.addScaledVector(t,1);
+    t.addScaledVector(n,k[0]).addScaledVector(b,k[1]).normalize();
+    n.addScaledVector(t,-n.dot(t)).normalize();
+  }
+})();
+function posAt(s,x,y,out){
+  s=clamp(s,0,L);const i=Math.min(Math.floor(s),L),f=s-i;
+  const p0=P[i],p1=P[i+1],n0=N[i],n1=N[i+1],b0=B[i],b1=B[i+1];
+  return out.set(
+    lerp(p0.x,p1.x,f)+lerp(b0.x,b1.x,f)*x+lerp(n0.x,n1.x,f)*y,
+    lerp(p0.y,p1.y,f)+lerp(b0.y,b1.y,f)*x+lerp(n0.y,n1.y,f)*y,
+    lerp(p0.z,p1.z,f)+lerp(b0.z,b1.z,f)*x+lerp(n0.z,n1.z,f)*y);
+}
+function frameAt(s,t,n,b){
+  s=clamp(s,0,L);const i=Math.min(Math.floor(s),L),f=s-i;
+  t.copy(T[i]).lerp(T[i+1],f).normalize();n.copy(N[i]).lerp(N[i+1],f);n.addScaledVector(t,-n.dot(t)).normalize();b.crossVectors(t,n);
+}
+const _m4=new THREE.Matrix4(),_t=new V3(),_n=new V3(),_b=new V3(),_v=new V3(),_w=new V3();
+function orientAt(obj,s){frameAt(s,_t,_n,_b);_w.copy(_t).negate();_m4.makeBasis(_b,_n,_w);obj.quaternion.setFromRotationMatrix(_m4);}
+function wallPoint(s,a,rf,out){const R=Rb(s),sh=shp(s);return posAt(s,Math.cos(a)*R*rf*sh[0],Math.sin(a)*R*rf*sh[1],out);}
+
+/* =====================================================================
+   THREE SETUP
+   ===================================================================== */
+const canvas=$('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(1);
+let PIX=3;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(70,1,0.1,400);
+scene.fog=new THREE.Fog(0x4a1832,4,70);
+scene.background=new THREE.Color(0x4a1832);
+scene.add(new THREE.HemisphereLight(0xffe6f2,0x40142c,0.45));
+scene.add(new THREE.AmbientLight(0x6a4060,0.35));
+const lamp=new THREE.PointLight(0xfff1dd,1.0,40,1.6);scene.add(lamp);
+const camLamp=new THREE.PointLight(0xffd8e8,0.3,25,1.8);scene.add(camLamp);
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(Math.max(1,Math.round(w/PIX)),Math.max(1,Math.round(h/PIX)),false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+function mat(c,e=0.18,extra){const col=new THREE.Color(c);return new THREE.MeshPhongMaterial(Object.assign({color:col,flatShading:true,shininess:40,specular:0x332233,emissive:col.clone().multiplyScalar(e)},extra||{}));}
+const MAT_WHITE=mat(0xffffff,0.5),MAT_PUPIL=mat(0x1a1020,0);
+const eyeG=new THREE.SphereGeometry(1,8,6);
+function addEyes(g,x,y,z,sep,size){
+  for(const sx of [-1,1]){
+    const w=new THREE.Mesh(eyeG,MAT_WHITE);w.scale.setScalar(size);w.position.set(x+sx*sep,y,z);
+    const p=new THREE.Mesh(eyeG,MAT_PUPIL);p.scale.setScalar(size*0.55);p.position.set(x+sx*sep,y+size*0.08,z+size*0.6);
+    g.add(w,p);
+  }
+}
+function bond(g,a,b,r,c){
+  const d=new V3().subVectors(b,a),len=d.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,5),mat(c,0.2));
+  m.position.copy(a).addScaledVector(d,0.5);m.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize());g.add(m);
+}
+
+/* ---------- Tunnelwand ---------- */
+(function buildTube(){
+  const SEG=44,rings=L+1;
+  const pos=new Float32Array(rings*SEG*3),col=new Float32Array(rings*SEG*3),idx=[];
+  const c=new THREE.Color(),c2=new THREE.Color(),tmp=new V3();
+  for(let i=0;i<rings;i++){
+    const s=i,R=Rb(s),sh=shp(s),si=secAt(s);
+    c.setHex(SECTIONS[si].wall);
+    const nb=si<SECTIONS.length-1?SECTIONS[si+1]:null;
+    if(nb&&s>SECTIONS[si].s1-6){c2.setHex(nb.wall);c.lerp(c2,smooth((s-(SECTIONS[si].s1-6))/12));}
+    const pv=si>0?SECTIONS[si-1]:null;
+    if(pv&&s<SECTIONS[si].s0+6){c2.setHex(pv.wall);c.lerp(c2,0.5-0.5*smooth((s-SECTIONS[si].s0+6)/12));}
+    for(let j=0;j<SEG;j++){
+      const th=j/SEG*Math.PI*2,fo=fold(s,th),r=R*fo;
+      posAt(s,Math.cos(th)*r*sh[0],Math.sin(th)*r*sh[1],tmp);
+      const k=(i*SEG+j)*3;pos[k]=tmp.x;pos[k+1]=tmp.y;pos[k+2]=tmp.z;
+      const nz=(Math.floor(hash(i*91+j*7)*4)/4-0.4)*0.12;
+      const sh2=0.78+0.32*clamp((fo-0.8)/0.3,0,1)+nz;
+      col[k]=c.r*sh2;col[k+1]=c.g*sh2;col[k+2]=c.b*sh2;
+    }
+  }
+  for(let i=0;i<rings-1;i++)for(let j=0;j<SEG;j++){
+    const a=i*SEG+j,b=i*SEG+(j+1)%SEG,c3=(i+1)*SEG+j,d=(i+1)*SEG+(j+1)%SEG;
+    idx.push(a,c3,b,b,c3,d);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  const m=new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,flatShading:true,shininess:30,specular:0x2a1820});
+  scene.add(new THREE.Mesh(g,m));
+})();
+
+/* ---------- Dekoration ---------- */
+const deco={};
+(function buildDeco(){
+  // Lippen
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(1,0.16,8,40),mat(0xc23a5e,0.2));
+  const R0=Rb(1.5),sh0=shp(1.5);lip.scale.set(R0*sh0[0],R0*sh0[1],R0);posAt(1.5,0,0,lip.position);orientAt(lip,1.5);scene.add(lip);
+  // Schneide- und Backenzähne
+  const toothG=new THREE.BoxGeometry(1.5,2.3,1.1);const toothM=mat(0xfff8ea,0.35);
+  const R1=Rb(7),sh1=shp(7);
+  for(let k=0;k<16;k++){
+    const upper=k<8,f=(k%8)/7,a=upper?lerp(0.35,Math.PI-0.35,f):lerp(Math.PI+0.35,2*Math.PI-0.35,f);
+    const m=new THREE.Mesh(toothG,toothM);
+    const r=R1*0.9;posAt(7,Math.cos(a)*r*sh1[0],Math.sin(a)*r*sh1[1],m.position);
+    const ctr=posAt(7,0,0,new V3());m.up.copy(T[7]);m.lookAt(ctr);m.rotateX(Math.PI/2);scene.add(m);
+  }
+  for(let k=0;k<10;k++){
+    const s=30+(k%5)*3.4,side=k<5?1:-1,a=side>0?-0.55:Math.PI+0.55;
+    const R=Rb(s),sh=shp(s),m=new THREE.Mesh(new THREE.BoxGeometry(2,1.8,2.4),toothM);
+    posAt(s,Math.cos(a)*R*0.86*sh[0],Math.sin(a)*R*0.86*sh[1],m.position);orientAt(m,s);scene.add(m);
+  }
+  // Zunge
+  const tongue=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),mat(0xf0708e,0.2,{shininess:70}));
+  const Rt=Rb(32),sht=shp(32);tongue.scale.set(Rt*0.62,Rt*0.3,24);
+  posAt(32,0,-Rt*sht[1]*0.92,tongue.position);orientAt(tongue,32);scene.add(tongue);
+  // Zäpfchen
+  const uv=new THREE.Mesh(new THREE.ConeGeometry(1.1,4.5,8),mat(0xe5607e,0.2));
+  const Ru=Rb(58),shu=shp(58);posAt(58,0,Ru*shu[1]*0.72,uv.position);orientAt(uv,58);uv.rotateX(Math.PI);scene.add(uv);
+  // Papilla Vateri
+  const pap=new THREE.Mesh(new THREE.TorusGeometry(1.1,0.45,6,14),mat(0xc9874a,0.2));
+  wallPoint(355,300*Math.PI/180,0.9,pap.position);pap.lookAt(posAt(355,0,0,new V3()));scene.add(pap);
+  deco.papilla=pap.position.clone();
+  // Eingang Wurmfortsatz
+  const app=new THREE.Mesh(new THREE.CircleGeometry(2.2,12),new THREE.MeshBasicMaterial({color:0x1d0d16,side:THREE.DoubleSide}));
+  wallPoint(588,250*Math.PI/180,0.93,app.position);app.lookAt(posAt(588,0,0,new V3()));scene.add(app);
+  // Zotten
+  const vg=new THREE.CylinderGeometry(0.2,0.32,1.5,5);vg.translate(0,0.75,0);
+  const vCount=2800,villi=new THREE.InstancedMesh(vg,mat(0xffb8c6,0.25),vCount);
+  const q=new THREE.Quaternion(),up=new V3(0,1,0),sc=new V3(1,1,1),m4=new THREE.Matrix4(),ctr=new V3(),pp=new V3(),cc=new THREE.Color();
+  for(let i=0;i<vCount;i++){
+    const s=404+hash(i*3.1)*170,a=hash(i*7.7)*Math.PI*2,R=Rb(s)*fold(s,a)*0.97;
+    posAt(s,Math.cos(a)*R,Math.sin(a)*R,pp);posAt(s,0,0,ctr);
+    q.setFromUnitVectors(up,_v.subVectors(ctr,pp).normalize());sc.set(1,0.5+hash(i)*0.5,1);
+    m4.compose(pp,q,sc);villi.setMatrixAt(i,m4);cc.setHSL(0.96+hash(i*2)*0.03,0.75,0.72+hash(i*5)*0.1);villi.setColorAt(i,cc);
+  }
+  scene.add(villi);
+  // Peristaltik-Ringe
+  deco.rings=[];
+  [[74,176,0],[74,176,0.5],[404,574,0],[404,574,0.33],[404,574,0.66]].forEach(([a,b,o])=>{
+    const r=new THREE.Mesh(new THREE.TorusGeometry(1,0.12,6,32),mat(0xb8324c,0.25));r.userData={a,b,o};scene.add(r);deco.rings.push(r);
+  });
+})();
+
+/* ---------- Partikel (Speichel, Säure, Galle, Gase) ---------- */
+const particleSets=[];
+function addParticles(count,s0,s1,color,size,mode){
+  const g=new THREE.BufferGeometry(),pos=new Float32Array(count*3);g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const pts=new THREE.Points(g,new THREE.PointsMaterial({color,size,sizeAttenuation:true,transparent:true,opacity:0.85,depthWrite:false}));
+  const data=[];for(let i=0;i<count;i++)data.push({s:lerp(s0,s1,Math.random()),a:Math.random()*6.28,r:0.15+Math.random()*0.7,ph:Math.random()*6.28,sp:0.4+Math.random()});
+  scene.add(pts);particleSets.push({pts,data,s0,s1,mode});
+}
+addParticles(140,4,66,0xbfe6ff,0.32,'drift');
+addParticles(260,186,314,0xd8ff6a,0.42,'rise');
+addParticles(120,324,398,0x9be36a,0.3,'drift');
+addParticles(160,585,750,0xc8b48a,0.5,'rise');
+function updateParticles(dt,time){
+  for(const ps of particleSets){
+    const arr=ps.pts.geometry.attributes.position.array;
+    for(let i=0;i<ps.data.length;i++){
+      const d=ps.data[i];
+      if(ps.mode==='rise'){d.r+=dt*0.05*d.sp;if(d.r>0.85){d.r=0.1;d.s=lerp(ps.s0,ps.s1,Math.random());}}
+      d.s+=dt*0.6*d.sp;if(d.s>ps.s1)d.s=ps.s0;
+      const R=Rb(d.s),sh=shp(d.s),a=d.a+Math.sin(time*0.5+d.ph)*0.2;
+      posAt(d.s,Math.cos(a)*R*d.r*sh[0],Math.sin(a)*R*d.r*sh[1],_v);
+      arr[i*3]=_v.x;arr[i*3+1]=_v.y;arr[i*3+2]=_v.z;
+    }
+    ps.pts.geometry.attributes.position.needsUpdate=true;
+  }
+}
+
+/* ---------- Bakterien-Schwarm ---------- */
+const bactG=new THREE.SphereGeometry(1,8,6);bactG.scale(1,0.42,0.42);
+const bactCount=90,bact=new THREE.InstancedMesh(bactG,mat(0x7ee0c8,0.3),bactCount);
+const bactD=[];const bcol=new THREE.Color();
+for(let i=0;i<bactCount;i++){bactD.push({s:586+Math.random()*165,a:Math.random()*6.28,r:0.3+Math.random()*0.55,sp:(Math.random()-0.5)*4,ph:Math.random()*6.28,sz:0.5+Math.random()*0.5});
+  bcol.setHSL([0.45,0.3,0.12,0.8][i%4],0.6,0.65);bact.setColorAt(i,bcol);}
+scene.add(bact);
+function updateBact(dt,time){
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new V3(),e=new THREE.Euler();
+  for(let i=0;i<bactCount;i++){
+    const d=bactD[i];d.s+=d.sp*dt;if(d.s>752)d.s=586;if(d.s<586)d.s=752;d.a+=dt*0.15*Math.sign(d.sp||1);
+    const R=Rb(d.s);posAt(d.s,Math.cos(d.a)*R*d.r,Math.sin(d.a)*R*d.r+Math.sin(time*2+d.ph)*0.3,_v);
+    e.set(time+d.ph,d.ph,Math.sin(time*3+d.ph));q.setFromEuler(e);sc.setScalar(d.sz);m4.compose(_v,q,sc);bact.setMatrixAt(i,m4);
+  }
+  bact.instanceMatrix.needsUpdate=true;
+}
+
+/* ---------- Effekte ---------- */
+const fx=[];const fxG=new THREE.BoxGeometry(0.22,0.22,0.22);
+function burst(at,color,count,speed,toward){
+  for(let i=0;i<count;i++){
+    const m=new THREE.Mesh(fxG,new THREE.MeshBasicMaterial({color,transparent:true}));m.position.copy(at);
+    const v=new V3(Math.random()-0.5,Math.random()-0.5,Math.random()-0.5).normalize().multiplyScalar(speed*(0.5+Math.random()));
+    if(toward)v.add(toward.clone().multiplyScalar(speed*1.2));
+    scene.add(m);fx.push({m,v,life:1.2+Math.random()*0.6,max:1.8});
+  }
+}
+function updateFx(dt){
+  for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.life-=dt;f.m.position.addScaledVector(f.v,dt);f.v.multiplyScalar(0.97);f.m.material.opacity=clamp(f.life/f.max*1.5,0,1);f.m.rotation.x+=dt*4;
+    if(f.life<=0){scene.remove(f.m);f.m.material.dispose();fx.splice(i,1);}}
+}
+
+/* ---------- Labels ---------- */
+function labelCanvas(text,bg,fg){
+  const c=document.createElement('canvas'),ctx=c.getContext('2d'),fs=30,font='700 '+fs+'px "Pixelify Sans", "Courier New", monospace';
+  ctx.font=font;const w=Math.ceil(ctx.measureText(text).width)+28;c.width=w;c.height=48;
+  ctx.font=font;ctx.fillStyle='#2b1d3f';ctx.fillRect(0,0,w,48);ctx.fillStyle=bg;ctx.fillRect(4,4,w-8,40);
+  ctx.fillStyle=fg;ctx.textBaseline='middle';ctx.fillText(text,14,25);return c;
+}
+function makeLabel(text,bg,fg){
+  const c=labelCanvas(text,bg,fg),tex=new THREE.CanvasTexture(c);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,fog:true,depthWrite:false}));
+  const h=0.95;sp.scale.set(h*c.width/48,h,1);sp.renderOrder=5;return sp;
+}
+function setLabel(sp,text,bg,fg){
+  const c=labelCanvas(text,bg,fg);sp.material.map.dispose();const tex=new THREE.CanvasTexture(c);tex.magFilter=THREE.NearestFilter;
+  sp.material.map=tex;sp.material.needsUpdate=true;sp.scale.set(0.95*c.width/48,0.95,1);
+}
+
+/* ---------- NPC-Modelle ---------- */
+function npcModel(kind,color){
+  const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+  if(kind==='enzyme'){
+    const b=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,1),mat(color,0.22));b.scale.set(1,0.92,0.9);body.add(b);
+    const site=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.5,0.9),mat(0x2b1d3f,0));site.position.set(0,-0.5,0.75);site.rotation.z=Math.PI/4;body.add(site);
+    addEyes(body,0,0.25,0.92,0.32,0.22);
+  }else if(kind==='hormone'){
+    const b=new THREE.Mesh(new THREE.OctahedronGeometry(1.1,0),mat(color,0.55));body.add(b);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.6,0.08,6,24),mat(0xffffff,0.6));ring.rotation.x=Math.PI/2.4;body.add(ring);body.userData.ring=ring;
+    const env=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.6,0.08),mat(0xfff3dc,0.4));env.position.set(1.5,0.4,0.3);body.add(env);
+    const st=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.12,0.1),mat(color,0.4));st.position.set(1.5,0.4,0.36);body.add(st);
+    addEyes(body,0,0.15,0.62,0.28,0.2);
+  }else if(kind==='cell'||kind==='muscle'){
+    const geo=kind==='muscle'?new THREE.CylinderGeometry(0.8,0.8,2.6,8):new THREE.BoxGeometry(2.2,1.9,1.7);
+    if(kind==='muscle')geo.rotateZ(Math.PI/2);
+    const b=new THREE.Mesh(geo,mat(color,0.2,{transparent:true,opacity:0.88}));body.add(b);
+    if(kind==='cell'){const nuc=new THREE.Mesh(new THREE.IcosahedronGeometry(0.5,0),mat(0x5b3b8c,0.2));nuc.position.set(0.45,-0.25,0);body.add(nuc);
+      for(let i=0;i<7;i++){const mv=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.45,4),mat(color,0.3));mv.position.set(-0.9+i*0.3,1.15,0);body.add(mv);}}
+    else{for(let i=0;i<4;i++){const s=new THREE.Mesh(new THREE.TorusGeometry(0.82,0.06,4,16),mat(0x7a1830,0));s.rotation.y=Math.PI/2;s.position.x=-0.9+i*0.6;body.add(s);}}
+    addEyes(body,0,0.2,kind==='muscle'?0.78:0.88,0.34,0.22);
+  }else if(kind==='tooth'){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.6,1.5),mat(color,0.35));b.position.y=0.3;body.add(b);
+    for(const x of [-0.5,0.5]){const r=new THREE.Mesh(new THREE.ConeGeometry(0.35,1.2,5),mat(color,0.3));r.rotation.x=Math.PI;r.position.set(x,-1,0);body.add(r);}
+    addEyes(body,0,0.45,0.78,0.35,0.22);
+  }else if(kind==='bile'){
+    const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.95,1),mat(color,0.25));body.add(b);
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.1,1.6,5),mat(0xffe080,0.3));t.position.set(0,-1.3,0);body.add(t);
+    for(let i=0;i<3;i++){const d=new THREE.Mesh(new THREE.IcosahedronGeometry(0.35,0),mat(0x5fb04f,0.3));d.position.set(Math.cos(i*2.1)*1.6,Math.sin(i*2.1)*1.0,-0.3);body.add(d);}
+    addEyes(body,0,0.2,0.82,0.3,0.2);
+  }else if(kind==='bacteria'){
+    [[0,0,0,1],[-1.6,0.7,-0.4,0.75],[1.5,-0.6,-0.3,0.8]].forEach(([x,y,z,s],i)=>{
+      const bb=new THREE.Group();const cap=new THREE.Mesh(bactG,mat([0x7ee0c8,0xffb6e1,0xffd36b][i],0.28));cap.scale.set(1.3,1.3,1.3);bb.add(cap);
+      addEyes(bb,0,0.12,0.45,0.22,0.14);bb.position.set(x,y,z);bb.scale.setScalar(s);body.add(bb);
+    });
+  }else if(kind==='villus'){
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.9,2.8,8),mat(color,0.25));body.add(b);
+    const top=new THREE.Mesh(new THREE.SphereGeometry(0.7,8,6),mat(color,0.25));top.position.y=1.4;body.add(top);
+    for(let i=0;i<8;i++){const mv=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.4,4),mat(0xffe0ea,0.4));const a=i/8*6.28;mv.position.set(Math.cos(a)*0.45,2.15,Math.sin(a)*0.45);body.add(mv);}
+    addEyes(body,0,0.6,0.78,0.28,0.2);
+  }
+  return g;
+}
+
+const npcObjs=[];
+function buildNPCs(){
+  for(const n of NPCS){
+    const g=npcModel(n.kind,n.color);
+    wallPoint(n.s,n.a*Math.PI/180,n.rf,g.position);
+    g.userData.base=g.position.clone();
+    const lab=makeLabel(n.name,'#3b2d5c','#fff3dc');scene.add(lab);
+    const light=new THREE.PointLight(n.color,0.7,10,2);light.position.copy(g.position);scene.add(light);
+    scene.add(g);npcObjs.push({def:n,g,lab,light,ph:Math.random()*6});
+  }
+}
+
+/* ---------- Tore ---------- */
+const gateObjs=[];
+function buildGates(){
+  for(const gd of GATES){
+    const grp=new THREE.Group();const R=Rb(gd.s)+0.4;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1,0.12,8,40),mat(0xb8324c,0.25));ring.scale.setScalar(R);grp.add(ring);
+    const memb=new THREE.Group();
+    for(let k=0;k<8;k++){
+      const petal=new THREE.Mesh(new THREE.CircleGeometry(1,3,0,Math.PI/4+0.05),new THREE.MeshPhongMaterial({color:0xd9506e,emissive:0x5a1426,side:THREE.DoubleSide,flatShading:true,transparent:true,opacity:0.92}));
+      petal.rotation.z=k*Math.PI/4;memb.add(petal);
+    }
+    memb.scale.setScalar(R+0.5);grp.add(memb);
+    posAt(gd.s,0,0,grp.position);orientAt(grp,gd.s);scene.add(grp);
+    const lab=makeLabel('Tor: '+gd.name,'#ffb347','#2b1d3f');posAt(gd.s-1.5,0,R*0.55,lab.position);scene.add(lab);
+    gateObjs.push({def:gd,grp,memb,ring,lab,open:false,anim:0});
+  }
+}
+
+/* ---------- Spielfigur ---------- */
+const hexG=new THREE.CylinderGeometry(0.48,0.48,0.34,6);hexG.rotateX(Math.PI/2);
+const FOLD=(()=>{seed=11;const pts=[new V3()];for(let i=1;i<16;i++){let p,t=0;do{p=pts[i-1].clone().add(new V3(rand()-.5,rand()-.5,rand()-.5).normalize().multiplyScalar(0.72));t++;}while((p.length()>1.3||pts.some(q=>q.distanceTo(p)<0.62))&&t<300);pts.push(p);}return pts;})();
+const AA=[0xff6b6b,0x6bb8ff,0xffd36b,0x8be38b,0xc58bff];
+function triglyceride(g,tails,ox,oy){
+  const gly=[];for(let k=0;k<3;k++){const p=new V3(ox-1.2,oy+0.75*(1-k),0);gly.push(p);const m=new THREE.Mesh(new THREE.IcosahedronGeometry(0.36,1),mat(0xff9a3d,0.25));m.position.copy(p);g.add(m);}
+  bond(g,gly[0],gly[1],0.09,0xffb066);bond(g,gly[1],gly[2],0.09,0xffb066);
+  for(let k=0;k<tails;k++){let prev=gly[k];for(let j=0;j<6;j++){const p=new V3(ox-0.72+j*0.42,oy+0.75*(1-k)+(j%2?0.16:-0.04),0);const m=new THREE.Mesh(new THREE.IcosahedronGeometry(0.21,0),mat(0xffe066,0.25));m.position.copy(p);g.add(m);bond(g,prev,p,0.06,0xffe7a0);prev=p;}}
+  return gly[1];
+}
+function buildPlayer(ch,st){
+  const g=new THREE.Group();g.userData.spin=null;
+  if(ch==='ks'){
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,1.6,14),mat(0xeae4ff,0.3,{shininess:90}));body.rotation.z=Math.PI/2;g.add(body);
+    const back=new THREE.Mesh(new THREE.SphereGeometry(0.62,14,10,0,Math.PI*2,0,Math.PI/2),mat(0xb9a6ff,0.3,{shininess:90}));back.rotation.z=Math.PI/2;back.position.x=-0.8;g.add(back);
+    const band=new THREE.Mesh(new THREE.CylinderGeometry(0.65,0.65,0.18,14),mat(0x7a5bd6,0.35));band.rotation.z=Math.PI/2;band.position.x=-0.25;g.add(band);
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(0.62,14,10,0,Math.PI*2,0,Math.PI/2),mat(0xbff3ff,0.4,{transparent:true,opacity:0.45,shininess:120,depthWrite:false}));dome.rotation.z=-Math.PI/2;dome.position.x=0.8;g.add(dome);
+    const lens=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.1,12),mat(0x1a1030,0.05,{shininess:120}));lens.rotation.z=Math.PI/2;lens.position.x=0.98;g.add(lens);
+    const ledM=mat(0x66ff99,0.9);
+    for(let i=0;i<4;i++){const a=i/4*Math.PI*2+Math.PI/4;const l=new THREE.Mesh(new THREE.IcosahedronGeometry(0.08,0),ledM);l.position.set(0.92,Math.cos(a)*0.38,Math.sin(a)*0.38);g.add(l);}
+    g.userData.led=ledM;
+    addEyes(g,0.25,0.12,0.6,0.2,0.15);
+    const fin=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.06,0.5),mat(0x7a5bd6,0.3));fin.position.set(-0.75,0.72,0);g.add(fin);
+    g.scale.setScalar(1.3);
+    return g;
+  }
+  if(ch==='kh'){
+    const n=[10,5,2,1,6][st],fiber=st===4,col=fiber?0x8fd16a:0xffe39a,lc=fiber?0x3f8f3a:0xff7a59;
+    const sp=0.98;let prev=null;const mid=Math.floor((n-1)/2);
+    for(let i=0;i<n;i++){
+      const p=new V3((i-(n-1)/2)*sp,Math.sin(i*1.3)*0.3*(n>2?1:0),Math.cos(i*1.3)*0.2*(n>2?1:0));
+      const h=new THREE.Mesh(hexG,mat(col,0.28));h.position.copy(p);if(fiber&&i%2)h.rotation.z=Math.PI/6;g.add(h);
+      const o=new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0),mat(0xff3b3b,0.4));o.position.copy(p).add(new V3(0.42,0.18,0));g.add(o);
+      if(prev)bond(g,prev,p,0.07,lc);prev=p;
+      if(i===mid)addEyes(g,p.x,p.y+0.05,p.z+0.2,0.17,0.13);
+    }
+    g.scale.setScalar(n>=6?0.62:n===1?1.5:1);
+  }else if(ch==='pr'){
+    const n=[16,16,8,4,2,3][st],rest=st===5;
+    let pts=[];
+    if(st===0)pts=FOLD.map(p=>p.clone());
+    else if(st===4)pts=[new V3(-0.7,0,0),new V3(0.7,0.25,0)];
+    else for(let i=0;i<n;i++)pts.push(new V3((i-(n-1)/2)*0.66,Math.sin(i*1.1)*0.35,Math.cos(i*0.9)*0.2));
+    let face=0;pts.forEach((p,i)=>{if(p.z>pts[face].z+0.001||(st>0&&i===Math.floor((n-1)/2)))face=i;});
+    pts.forEach((p,i)=>{const c=rest?[0x9a7356,0xb08a64,0x7d5c44][i%3]:AA[i%5];const m=new THREE.Mesh(new THREE.IcosahedronGeometry(i===face?0.44:0.34,1),mat(c,0.25));m.position.copy(p);g.add(m);
+      if(i>0&&st!==4)bond(g,pts[i-1],p,0.08,0xffffff);});
+    const fp=pts[face];addEyes(g,fp.x,fp.y+0.05,fp.z+0.36,0.15,0.12);
+    if(st===4){addEyes(g,pts[1].x,pts[1].y+0.05,0.3,0.13,0.1);}
+    g.scale.setScalar(st===0?1.15:n>=8?0.75:n<=3?1.4:1);
+  }else{
+    if(st===0){
+      const c=triglyceride(g,3,0.3,0);addEyes(g,c.x,c.y,0.36,0.14,0.11);
+      const d=new THREE.Mesh(new THREE.IcosahedronGeometry(2.1,2),mat(0xffe27a,0.3,{transparent:true,opacity:0.25,depthWrite:false}));g.add(d);
+    }else if(st===1){
+      const c=triglyceride(g,3,0.3,0);addEyes(g,c.x,c.y,0.36,0.14,0.11);g.children.forEach(ch2=>ch2.scale.multiplyScalar(0.75));
+      const orb=new THREE.Group();for(let i=0;i<8;i++){const d=new THREE.Mesh(new THREE.IcosahedronGeometry(0.32+0.12*(i%3),1),mat(0xffe27a,0.35,{transparent:true,opacity:0.7}));const a=i/8*6.28;d.position.set(Math.cos(a)*2,Math.sin(a)*1.4,Math.sin(a*2)*0.4);orb.add(d);}
+      g.add(orb);g.userData.spin=orb;
+    }else if(st===2){
+      const sph=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,2),mat(0xfff2b0,0.3,{transparent:true,opacity:0.3,depthWrite:false}));g.add(sph);
+      const heads=new THREE.Group();const M=30;
+      for(let i=0;i<M;i++){const y=1-2*(i+0.5)/M,r=Math.sqrt(1-y*y),a=i*2.39996;const m=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),mat(i%3===0?0x7bd36a:0xff9a3d,0.3));m.position.set(Math.cos(a)*r*1.3,y*1.3,Math.sin(a)*r*1.3);heads.add(m);}
+      g.add(heads);g.userData.spin=heads;
+      const mg=new THREE.Mesh(new THREE.IcosahedronGeometry(0.25,0),mat(0xff9a3d,0.3));g.add(mg);
+      addEyes(g,0,0.2,1.32,0.24,0.16);
+    }else{
+      const d=new THREE.Mesh(new THREE.IcosahedronGeometry(0.75,1),mat(0xd9c27a,0.2));g.add(d);addEyes(g,0,0.12,0.7,0.22,0.15);
+    }
+  }
+  return g;
+}
+
+/* =====================================================================
+   SPIELZUSTAND
+   ===================================================================== */
+const S={screen:'title',modal:null,char:null,s:8,x:0,y:0,vs:0,vx:0,vy:0,stage:0,visited:new Set(),stars:0,cards:[],log:[],t0:0,sec:-1,attract:6,muted:false,pix:true};
+let player=null;const playerPos=new V3();
+const K={};
+
+function loadDone(){try{return JSON.parse(localStorage.getItem('ev_done')||'[]');}catch(e){return [];}}
+function saveDone(ch){try{const d=loadDone();if(!d.includes(ch))d.push(ch);localStorage.setItem('ev_done',JSON.stringify(d));}catch(e){}}
+
+/* ---------- Sound ---------- */
+let AC=null;
+function snd(type){
+  if(S.muted)return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime;
+    const tone=(f,d,w,dl,v)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=w||'square';o.frequency.setValueAtTime(f,t+(dl||0));g.gain.setValueAtTime(v||0.05,t+(dl||0));g.gain.exponentialRampToValueAtTime(0.0001,t+(dl||0)+d);o.connect(g);g.connect(AC.destination);o.start(t+(dl||0));o.stop(t+(dl||0)+d+0.02);};
+    if(type==='blip')tone(720,0.05,'square',0,0.025);
+    else if(type==='ok'){tone(523,0.12);tone(659,0.12,'square',0.1);tone(784,0.22,'square',0.2);}
+    else if(type==='bad'){tone(180,0.25,'sawtooth',0,0.05);}
+    else if(type==='magic'){for(let i=0;i<6;i++)tone(400+i*120,0.1,'triangle',i*0.05,0.05);}
+    else if(type==='open'){tone(220,0.3,'triangle',0,0.08);tone(330,0.3,'triangle',0.15,0.08);}
+  }catch(e){}
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+function charSVG(ch,size){
+  const s=size||64;
+  if(ch==='ks')return `<svg width="${s*1.6}" height="${s}" viewBox="0 0 80 50" aria-hidden="true"><rect x="14" y="14" width="46" height="22" rx="11" fill="#eae4ff" stroke="#2b1d3f" stroke-width="2.5"/><path d="M14 25 a11 11 0 0 1 11 -11 h6 v22 h-6 a11 11 0 0 1 -11 -11z" fill="#b9a6ff" stroke="#2b1d3f" stroke-width="2.5"/><path d="M58 14 a11 11 0 0 1 0 22" fill="#bff3ff" stroke="#2b1d3f" stroke-width="2.5"/><circle cx="64" cy="25" r="4" fill="#2b1d3f"/><circle cx="62" cy="17" r="1.6" fill="#66ff99"/><circle cx="62" cy="33" r="1.6" fill="#66ff99"/><circle cx="40" cy="23" r="2" fill="#2b1d3f"/><circle cx="47" cy="23" r="2" fill="#2b1d3f"/></svg>`;
+  if(ch==='kh')return `<svg width="${s*1.6}" height="${s}" viewBox="0 0 80 50" shape-rendering="crispEdges" aria-hidden="true">${[0,1,2,3].map(i=>`<polygon points="${8+i*20},${17+(i%2)*6} ${15+i*20},${13+(i%2)*6} ${22+i*20},${17+(i%2)*6} ${22+i*20},${27+(i%2)*6} ${15+i*20},${31+(i%2)*6} ${8+i*20},${27+(i%2)*6}" fill="#ffe39a" stroke="#2b1d3f" stroke-width="2.5"/>`).join('')}<circle cx="32" cy="23" r="2" fill="#2b1d3f"/><circle cx="38" cy="23" r="2" fill="#2b1d3f"/></svg>`;
+  if(ch==='pr')return `<svg width="${s*1.6}" height="${s}" viewBox="0 0 80 50" aria-hidden="true"><path d="M14 30 Q22 10 32 22 T50 26 T66 18" fill="none" stroke="#fff3dc" stroke-width="2.5"/>${[[14,30,'#ff6b6b'],[24,16,'#6bb8ff'],[34,24,'#ffd36b'],[44,30,'#8be38b'],[54,22,'#c58bff'],[66,18,'#ff6b6b']].map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#2b1d3f" stroke-width="2.5"/>`).join('')}<circle cx="32" cy="23" r="1.6" fill="#2b1d3f"/><circle cx="37" cy="23" r="1.6" fill="#2b1d3f"/></svg>`;
+  return `<svg width="${s*1.6}" height="${s}" viewBox="0 0 80 50" aria-hidden="true"><ellipse cx="40" cy="25" rx="34" ry="21" fill="#ffe27a" opacity=".3"/>${[0,1,2].map(k=>`<circle cx="20" cy="${13+k*12}" r="5.5" fill="#ff9a3d" stroke="#2b1d3f" stroke-width="2.5"/><path d="M26 ${13+k*12} l6 3 l6 -3 l6 3 l6 -3 l6 3" fill="none" stroke="#ffe066" stroke-width="4" stroke-linecap="round"/>`).join('')}<circle cx="18" cy="24" r="1.5" fill="#2b1d3f"/><circle cx="22" cy="24" r="1.5" fill="#2b1d3f"/></svg>`;
+}
+function show(id,on){$(id).hidden=!on;}
+
+function renderCards(){
+  const done=loadDone();
+  $('cards').innerHTML=CH.map(ch=>{const c=CHARS[ch];return `<button class="ccard" data-char="${ch}">
+    ${done.includes(ch)?'<span class="done">✓ geschafft</span>':''}
+    <div class="ic">${charSVG(ch,56)}</div>
+    <div><div class="nm">${c.name}</div><div class="ty">${c.type}</div></div>
+    <p>${c.desc}</p>
+    <div class="st">Steckt in: ${c.from}<br><b>${c.start}</b></div></button>`;}).join('');
+  $('cards').querySelectorAll('.ccard').forEach(b=>b.addEventListener('click',()=>{snd('blip');chooseChar(b.dataset.char);}));
+}
+function chooseChar(ch){
+  S.char=ch;const c=CHARS[ch];
+  $('briefWho').innerHTML=`<div class="ic">${charSVG(ch,44)}</div><div><b>Du spielst: ${c.name}</b><br>${c.type} · Startform: ${c.forms[0]}</div>`;
+  show('select',false);show('brief',true);$('btnGo').focus();
+}
+
+/* Track */
+(function buildTrack(){
+  $('trackBar').innerHTML=SECTIONS.map(s=>`<div style="flex:${s.s1-s.s0};background:${s.tc}">${s.short}</div>`).join('');
+})();
+
+function startGame(){
+  show('brief',false);show('hud',true);
+  if(matchMedia('(pointer:coarse)').matches)show('touch',true);
+  S.screen='play';S.modal=null;S.s=9;S.x=0;S.y=0;S.vs=0;S.vx=0;S.vy=0;S.stage=0;S.visited=new Set();S.stars=0;S.cards=[];S.log=[{where:'Start',what:CHARS[S.char].forms[0]}];S.t0=performance.now();S.sec=-1;
+  for(const go of gateObjs){go.open=false;go.anim=0;go.memb.visible=true;go.memb.scale.setScalar(Rb(go.def.s)+0.9);go.memb.rotation.z=0;go.ring.material.color.setHex(0xb8324c);go.lab.visible=true;}
+  setPlayer();refreshLabels();updateHUD();
+  camera.position.copy(posAt(2,0,2,new V3()));
+}
+function setPlayer(){
+  if(player){scene.remove(player);}
+  player=buildPlayer(S.char,S.stage);scene.add(player);
+}
+function curForm(){return CHARS[S.char].forms[S.stage];}
+
+function updateHUD(){
+  if(!S.char)return;
+  $('hIcon').innerHTML=charSVG(S.char,30);
+  $('hChar').textContent=CHARS[S.char].name;
+  $('hForm').textContent='Form: '+curForm();
+  $('hStars').textContent='★ '+S.stars+'/'+GATES.length;
+  $('hCards').textContent='Karten '+S.cards.length;
+  // Aufgaben
+  const g=nextGate();const prevS=prevGateS(g);
+  const items=NPCS.filter(n=>n.s>prevS&&n.s<(g?g.def.s:L)&&n.need.includes(S.char));
+  $('objSec').textContent=g?'bis '+g.def.name:'';
+  $('objList').innerHTML=items.map(n=>`<li class="${S.visited.has(n.id)?'ok':''}"><span class="bx">${S.visited.has(n.id)?'✓':''}</span><span>${n.name}</span></li>`).join('')+
+    (g?`<li class="gate"><span class="bx">${''}</span><span>Wissens-Check am Tor: ${g.def.name}</span></li>`:'');
+  const si=secAt(S.s);[...$('trackBar').children].forEach((d,i)=>d.classList.toggle('cur',i===si));
+}
+function nextGate(){return gateObjs.find(g=>!g.open)||null;}
+function prevGateS(g){const i=g?gateObjs.indexOf(g):gateObjs.length;return i>0?gateObjs[i-1].def.s:0;}
+function missingFor(g){const p=prevGateS(g);return NPCS.filter(n=>n.s>p&&n.s<g.def.s&&n.need.includes(S.char)&&!S.visited.has(n.id));}
+
+function refreshLabels(){
+  for(const o of npcObjs){
+    const n=o.def,need=S.char&&n.need.includes(S.char),done=S.visited.has(n.id);
+    if(done)setLabel(o.lab,'✓ '+n.name,'#7fe0c4','#2b1d3f');
+    else if(need)setLabel(o.lab,'! '+n.name,'#ffb347','#2b1d3f');
+    else setLabel(o.lab,n.name,'#3b2d5c','#fff3dc');
+  }
+}
+
+let toastT=null;
+function toast(html,ms){const t=$('toast');t.innerHTML=html;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms||3200);}
+let bannerT=null;
+function banner(sec){$('bName').textContent=sec.name;$('bSub').textContent=sec.sub;$('banner').classList.add('show');clearTimeout(bannerT);bannerT=setTimeout(()=>$('banner').classList.remove('show'),3200);}
+
+/* ---------- Dialog ---------- */
+let DLG=null,typeT=null,typing=false;
+function hex(c){return '#'+c.toString(16).padStart(6,'0');}
+function openDialog(who,pages,onClose){
+  S.modal='dialog';DLG={who,pages,i:0,onClose};show('dlg',true);show('prompt',false);showPage();
+}
+function showPage(){
+  const p=DLG.pages[DLG.i],d=$('dlg');
+  d.className='panel'+(p.kind?' '+p.kind:'');
+  $('dlgName').textContent=p.kind==='pflege'?'Pflege-Praxis':DLG.who.name;
+  $('dlgTag').textContent=p.kind==='pflege'?'Tipp für den Stationsalltag':DLG.who.tag;
+  $('dlgDot').style.background=p.kind==='pflege'?'#1f8a6a':DLG.who.color;
+  $('dlgMore').innerHTML=(DLG.i<DLG.pages.length-1?'weiter ▸ ':'schließen ▸ ')+'<kbd>E</kbd>';
+  const txt=p.text,el=$('dlgText');el.textContent='';let k=0;typing=true;clearInterval(typeT);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){el.textContent=txt;typing=false;return;}
+  typeT=setInterval(()=>{k+=3;el.textContent=txt.slice(0,k);if(k%9===0)snd('blip');if(k>=txt.length){clearInterval(typeT);typing=false;}},16);
+}
+function advanceDialog(){
+  if(!DLG)return;
+  if(typing){clearInterval(typeT);typing=false;$('dlgText').textContent=DLG.pages[DLG.i].text;return;}
+  DLG.i++;
+  if(DLG.i>=DLG.pages.length){const cb=DLG.onClose;DLG=null;show('dlg',false);S.modal=null;if(cb)cb();}
+  else showPage();
+}
+$('dlg').addEventListener('click',advanceDialog);
+
+function pagesFor(def){
+  const t=def.text||{},out=[];
+  (t.all||[]).forEach(x=>out.push({text:x}));
+  (t[S.char]||(S.char==='ks'&&KS_TEXT[def.id])||[]).forEach(x=>out.push({text:x}));
+  const pf=def.pflege;let ptxt=typeof pf==='string'?pf:(pf?(pf[S.char]||pf.all):null);
+  if(S.char==='ks'&&KS_PFLEGE[def.id])ptxt=KS_PFLEGE[def.id];
+  if(ptxt)out.push({text:ptxt,kind:'pflege'});
+  return {pages:out,pflege:ptxt};
+}
+
+function talk(o){
+  const n=o.def,who={name:n.name,tag:n.tag,color:hex(n.color)};
+  if(n.req&&n.req[S.char]!==undefined&&S.stage<n.req[S.char]){openDialog(who,[{text:n.notReady||'Komm später wieder!'}]);return;}
+  const {pages,pflege}=pagesFor(n);
+  openDialog(who,pages,()=>{
+    const first=!S.visited.has(n.id);
+    S.visited.add(n.id);
+    if(first)S.cards.push({id:n.id,name:n.name,tag:n.tag,where:SECTIONS[secAt(n.s)].name,texts:pages.filter(p=>!p.kind).map(p=>p.text),pflege});
+    const to=n.fx&&n.fx[S.char];
+    if(to!==undefined&&S.stage<to){
+      const from=curForm();
+      if(n.absorb){
+        frameAt(S.s,_t,_n,_b);const out=new V3().subVectors(playerPos,o.g.position).normalize();
+        burst(playerPos,0xfff3a0,60,4,out.negate());snd('magic');
+        setTimeout(()=>{S.stage=to;setPlayer();burst(playerPos,0x7fe0c4,30,3);updateHUD();},700);
+        toast(`Resorbiert!<small>${from} → ins ${S.char==='fe'?'Lymphsystem':'Blut'} · weiter als: ${CHARS[S.char].forms[to]}</small>`,4800);
+      }else{
+        S.stage=to;setPlayer();burst(playerPos,n.color,40,3.5);snd('magic');
+        toast(`Verwandlung!<small>${from} → ${curForm()}</small>`);
+      }
+      S.log.push({where:SECTIONS[secAt(n.s)].name+' · '+n.name,what:from+' → '+CHARS[S.char].forms[to]});
+    }else if(first)snd('ok');
+    refreshLabels();updateHUD();
+  });
+}
+
+/* ---------- Tore & Quiz ---------- */
+function gateInteract(go){
+  const gd=go.def,who={name:gd.name,tag:gd.tag,color:'#ff7aa8'};
+  const miss=missingFor(go);
+  if(miss.length){openDialog(who,[{text:'Ich bin noch verschlossen. Erledige zuerst deine Aufgaben in diesem Abschnitt: '+miss.map(n=>n.name).join(', ')+'. Figuren mit „!“ warten auf dich.'}]);snd('bad');return;}
+  const {pages,pflege}=pagesFor(gd);
+  openDialog(who,pages,()=>{
+    if(!S.cards.find(c=>c.id===gd.id))S.cards.push({id:gd.id,name:gd.name,tag:gd.tag,where:SECTIONS[secAt(gd.s-1)].name,texts:pages.filter(p=>!p.kind).map(p=>p.text),pflege});
+    updateHUD();
+    openQuiz(gd,gd.quiz[S.char]||KS_QUIZ[gd.id],(firstTry)=>{
+      if(firstTry)S.stars++;
+      openGate(go);updateHUD();
+      if(gd.final)setTimeout(endGame,900);
+    });
+  });
+}
+function openQuiz(gd,q,done){
+  S.modal='quiz';show('quiz',true);
+  $('qHead').textContent='WISSENS-CHECK · '+gd.name.toUpperCase();
+  $('qText').textContent=q.q;$('qFb').textContent='';$('qFb').className='';$('qNext').hidden=true;
+  const order=[0,1,2,3].sort(()=>Math.random()-0.5);let tries=0;
+  $('qOpts').innerHTML=order.map((oi,k)=>`<button class="qopt" data-i="${oi}"><span class="n">${k+1}</span><span>${q.o[oi]}</span></button>`).join('');
+  const btns=[...$('qOpts').querySelectorAll('.qopt')];
+  btns.forEach(b=>b.addEventListener('click',()=>{
+    if(b.disabled)return;
+    if(b.dataset.i==='0'){
+      b.classList.add('right');btns.forEach(x=>x.disabled=true);snd('ok');
+      $('qFb').className='good';$('qFb').textContent=q.e+(tries===0?' ★ +1 Stern!':'');
+      $('qNext').hidden=false;$('qNext').focus();
+      $('qNext').onclick=()=>{show('quiz',false);S.modal=null;done(tries===0);};
+    }else{tries++;b.classList.add('wrong');b.disabled=true;snd('bad');$('qFb').className='bad';$('qFb').textContent='Noch nicht richtig. Denk an das, was dir die Figuren erzählt haben – versuch es noch einmal!';}
+  }));
+  btns[0].focus();
+}
+function openGate(go){
+  go.open=true;go.anim=0.001;go.ring.material.color.setHex(0x7fe0c4);go.lab.visible=false;snd('open');
+  burst(posAt(go.def.s,0,0,new V3()),0xff9fb6,50,4);
+  if(!go.def.final)toast(`${go.def.name} öffnet sich!<small>Weiter geht’s.</small>`,2600);
+}
+
+/* ---------- Journal ---------- */
+function openJournal(){
+  if(S.modal&&S.modal!=='end')return;
+  const prev=S.modal;S.modal='journal';show('journal',true);
+  const forms=S.char?S.log.map((l,i)=>(i===0?`<span class="f">${l.what}</span>`:`<span class="ar">→</span><span class="f">${l.what.split(' → ')[1]}</span>`)).join(''):'';
+  $('jBody').innerHTML=(S.char?`<div><div style="font-family:var(--font-display);color:#7a4fd0;margin-bottom:6px">Deine Verwandlungen als ${CHARS[S.char].name}</div><div class="forms">${forms}</div></div>`:'')+
+    (S.cards.length?`<div class="jgrid">${S.cards.map(c=>`<article class="jcard"><div class="jt"><h4>${c.name}</h4><span class="tg">${c.tag}</span></div><div class="loc">${c.where}</div>${c.texts.map(t=>`<p>${t}</p>`).join('')}${c.pflege?`<p class="pf"><b>Pflege-Praxis:</b> ${c.pflege}</p>`:''}</article>`).join('')}</div>`
+      :`<p class="jempty">Noch keine Wissenskarten. Sprich mit den Figuren in der Welt – jede Begegnung landet hier.</p>`);
+  $('jClose').onclick=()=>{show('journal',false);S.modal=prev==='end'?'end':null;};
+  $('jClose').focus();
+}
+$('btnJournal').addEventListener('click',openJournal);
+
+/* ---------- Menü ---------- */
+function openMenu(){if(S.modal)return;S.modal='menu';show('menu',true);$('mResume').focus();}
+function closeMenu(){show('menu',false);S.modal=null;}
+$('btnMenu').addEventListener('click',openMenu);
+$('mResume').addEventListener('click',closeMenu);
+$('mPixel').addEventListener('click',()=>{S.pix=!S.pix;PIX=S.pix?3:1.25;resize();$('mPixel').textContent='Pixel-Look: '+(S.pix?'an':'aus');});
+$('mSound').addEventListener('click',()=>{S.muted=!S.muted;$('mSound').textContent='Ton: '+(S.muted?'aus':'an');});
+$('mRestart').addEventListener('click',()=>{closeMenu();toSelect();});
+function toSelect(){
+  show('hud',false);show('touch',false);show('end',false);show('journal',false);S.modal=null;S.screen='select';
+  if(player){scene.remove(player);player=null;}
+  for(const go of gateObjs){go.memb.visible=false;go.lab.visible=false;}
+  renderCards();show('select',true);
+}
+
+/* ---------- Ende ---------- */
+function endGame(){
+  S.modal='end';S.screen='end';saveDone(S.char);
+  const c=CHARS[S.char],mins=Math.max(1,Math.round((performance.now()-S.t0)/60000));
+  const done=loadDone();
+  $('endTitle').textContent='Geschafft, '+c.name+'!';
+  $('endText').textContent=(S.char==='ks'?'Du bist als Kamerakapsel vom Mund bis ins Rektum geflogen und hast beobachtet, wie die Nahrung verdaut und resorbiert wird. ':'Du bist vom Mund bis ins Rektum gereist und hast erlebt, wie '+(S.char==='kh'?'Kohlenhydrate':S.char==='pr'?'Eiweiße':'Fette')+' verdaut und resorbiert werden. ')+(done.length<4?'Spiele jetzt mit einer anderen Figur – sie erlebt die Reise ganz anders!':'Du hast alle vier Figuren gespielt. Stark!');
+  $('endStats').innerHTML=`<div class="stat"><b>★ ${S.stars}/${GATES.length}</b>Sterne</div><div class="stat"><b>${S.cards.length}</b>Wissenskarten</div><div class="stat"><b>${mins} min</b>Reisezeit</div><div class="stat"><b>${done.length}/4</b>Figuren gespielt</div>`;
+  $('endJourney').innerHTML=S.log.map(l=>`<li><span class="w">${l.where}</span><span>${l.what}</span></li>`).join('');
+  show('end',true);show('prompt',false);$('eAgain').focus();snd('ok');
+}
+$('eAgain').addEventListener('click',toSelect);
+$('eJournal').addEventListener('click',()=>{show('end',false);openJournal();const old=$('jClose').onclick;$('jClose').onclick=()=>{show('journal',false);show('end',true);S.modal='end';};});
+
+/* ---------- Bildschirme ---------- */
+$('btnStart').addEventListener('click',()=>{snd('blip');show('title',false);S.screen='select';renderCards();show('select',true);});
+$('btnBack').addEventListener('click',()=>{show('brief',false);show('select',true);});
+$('btnGo').addEventListener('click',()=>{snd('ok');startGame();});
+
+/* ---------- Eingabe ---------- */
+const KEYMAP={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d',Space:'up',ShiftLeft:'down',ShiftRight:'down',KeyC:'down'};
+addEventListener('keydown',e=>{
+  if(S.screen!=='play'&&S.screen!=='end')return;
+  if(S.modal==='quiz'){const n=parseInt(e.key,10);if(n>=1&&n<=4){const b=$('qOpts').children[n-1];if(b)b.click();}return;}
+  if(S.modal==='dialog'){if(['KeyE','Enter','Space'].includes(e.code)){e.preventDefault();advanceDialog();}return;}
+  if(e.code==='Escape'){if(S.modal==='menu')closeMenu();else if(S.modal==='journal')$('jClose').click();else if(!S.modal)openMenu();return;}
+  if(S.modal)return;
+  if(e.code==='KeyJ'){openJournal();return;}
+  if(e.code==='KeyM'){$('mSound').click();return;}
+  if(e.code==='KeyE'||e.code==='Enter'){interact();e.preventDefault();return;}
+  const k=KEYMAP[e.code];if(k){K[k]=true;e.preventDefault();}
+});
+addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)K[k]=false;});
+addEventListener('blur',()=>{for(const k in K)K[k]=false;});
+document.querySelectorAll('#touch .tb[data-k]').forEach(b=>{
+  const k=b.dataset.k;const on=e=>{e.preventDefault();K[k]=true;},off=e=>{e.preventDefault();K[k]=false;};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
+});
+$('tE').addEventListener('pointerdown',e=>{e.preventDefault();if(S.modal==='dialog')advanceDialog();else if(!S.modal)interact();});
+
+let target=null;
+function interact(){if(!target)return;if(target.type==='npc')talk(target.o);else gateInteract(target.go);}
+function findTarget(){
+  let best=null,bd=7.5;
+  for(const o of npcObjs){const d=o.g.position.distanceTo(playerPos);if(d<bd){bd=d;best={type:'npc',o};}}
+  const g=nextGate();
+  if(g&&S.s>g.def.s-10&&S.s<g.def.s+1&&(!best||bd>4))best={type:'gate',go:g};
+  return best;
+}
+
+/* =====================================================================
+   LOOP
+   ===================================================================== */
+const camTarget=new V3(),look=new V3(),lookS=new V3(),fogC=new THREE.Color(),fogT=new THREE.Color();
+let last=performance.now(),time=0;
+function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;time+=dt;
+  if(S.screen==='play'||S.screen==='end')updatePlay(dt);else updateAttract(dt);
+  // NPC-Animation
+  for(const o of npcObjs){
+    const d=o.g.position.distanceTo(camera.position);const vis=d<75;o.g.visible=vis;o.lab.visible=vis&&d<38&&d>5.5;o.light.visible=d<40;
+    if(!vis)continue;
+    frameAt(o.def.s,_t,_n,_b);
+    o.g.position.copy(o.g.userData.base).addScaledVector(_n,Math.sin(time*1.6+o.ph)*0.35);
+    o.g.up.copy(_n);o.g.lookAt(camera.position);
+    const r=o.g.children[0].userData.ring;if(r)r.rotation.z+=dt*1.5;
+    o.lab.position.copy(o.g.position).addScaledVector(_n,2.4);
+  }
+  // Tore
+  for(const go of gateObjs){
+    if(go.open&&go.anim<1){go.anim=Math.min(1,go.anim+dt*0.9);const k=1-smooth(go.anim);go.memb.scale.setScalar((Rb(go.def.s)+0.9)*Math.max(0.001,k));go.memb.rotation.z+=dt*3;if(go.anim>=1)go.memb.visible=false;}
+    else if(!go.open){go.memb.rotation.z=Math.sin(time*0.8)*0.06;}
+  }
+  // Peristaltik-Ringe
+  for(const r of deco.rings){const u=r.userData,s=u.a+((time*0.08+u.o)%1)*(u.b-u.a);const R=Rb(s)*0.93,sh=shp(s);r.scale.set(R*sh[0],R*sh[1],R);posAt(s,0,0,r.position);orientAt(r,s);}
+  updateParticles(dt,time);updateBact(dt,time);updateFx(dt);
+  // Nebel je Abschnitt
+  const cs=S.screen==='play'||S.screen==='end'?S.s:S.attract;const si=secAt(cs);fogT.setHex(SECTIONS[si].fog);
+  fogC.copy(scene.fog.color).lerp(fogT,1-Math.exp(-dt*2));scene.fog.color.copy(fogC);scene.background.copy(fogC);
+  scene.fog.far=lerp(scene.fog.far,SECTIONS[si].id==='magen'?110:70,1-Math.exp(-dt*2));
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+
+function updateAttract(dt){
+  S.attract+=dt*7;if(S.attract>745)S.attract=6;
+  const s=S.attract;frameAt(s,_t,_n,_b);
+  posAt(s,Math.sin(time*0.3)*1.2,Math.cos(time*0.25)*0.8,camera.position);
+  camera.up.copy(_n);posAt(s+10,0,0,look);camera.lookAt(look);
+  lamp.position.copy(camera.position).addScaledVector(_t,6);camLamp.position.copy(camera.position);
+}
+
+function updatePlay(dt){
+  const active=S.screen==='play'&&!S.modal;
+  const sec=SECTIONS[secAt(S.s)];
+  const fwd=active?(K.w?1:0)-(K.s?1:0):0,side=active?(K.d?1:0)-(K.a?1:0):0,upd=active?(K.up?1:0)-(K.down?1:0):0;
+  const peri=active&&fwd>=0?sec.peri:0;
+  S.vs=lerp(S.vs,fwd*13+peri,1-Math.exp(-dt*4));
+  S.vx=lerp(S.vx,side*9,1-Math.exp(-dt*6));S.vy=lerp(S.vy,upd*9,1-Math.exp(-dt*6));
+  S.s+=S.vs*dt;S.x+=S.vx*dt;S.y+=S.vy*dt;
+  const g=nextGate();if(g&&S.s>g.def.s-2.6){S.s=g.def.s-2.6;S.vs=Math.min(S.vs,0);}
+  S.s=clamp(S.s,4,L-4);
+  const R=Rb(S.s)*0.6,sh=shp(S.s);const ex=S.x/(R*sh[0]),ey=S.y/(R*sh[1]),dd=Math.hypot(ex,ey);if(dd>1){S.x/=dd;S.y/=dd;}
+  // Spielfigur
+  posAt(S.s,S.x,S.y+Math.sin(time*2.2)*0.12,playerPos);
+  if(player){player.position.copy(playerPos);orientAt(player,S.s);player.rotateZ(Math.sin(time*1.3)*0.08+(-S.vx*0.02));
+    if(player.userData.led)player.userData.led.emissive.setHex(Math.sin(time*5)>0?0x55ee88:0x0d2a18);
+    if(player.userData.spin){player.userData.spin.rotation.y+=dt*0.8;player.userData.spin.rotation.z+=dt*0.3;}}
+  // Kamera
+  const cs=Math.max(0,S.s-6.5);frameAt(cs,_t,_n,_b);
+  const Rc=Rb(cs)*0.62,shc=shp(cs);let cx=S.x*0.6,cy=S.y*0.6+2.0;const ce=Math.hypot(cx/(Rc*shc[0]),cy/(Rc*shc[1]));if(ce>1){cx/=ce;cy/=ce;}
+  posAt(cs,cx,cy,camTarget);
+  if(camera.position.distanceTo(camTarget)>12)camera.position.copy(camTarget);
+  else camera.position.lerp(camTarget,1-Math.exp(-dt*6));
+  frameAt(S.s,_t,_n,_b);
+  const upv=_n.clone();
+  if(sec.id==='magen'){upv.addScaledVector(_b,Math.sin(time*0.7)*0.06).normalize();}
+  camera.up.lerp(upv,1-Math.exp(-dt*5)).normalize();
+  lookS.copy(playerPos).addScaledVector(_t,4).addScaledVector(_n,0.6);camera.lookAt(lookS);
+  lamp.position.copy(playerPos).addScaledVector(_t,3).addScaledVector(_n,1.5);camLamp.position.copy(camera.position);
+  // Abschnittswechsel
+  const si=secAt(S.s);if(si!==S.sec){S.sec=si;if(S.screen==='play')banner(SECTIONS[si]);updateHUD();}
+  // Track
+  $('trackMarker').style.left=(S.s/L*100)+'%';
+  // Interaktion
+  if(active){
+    target=findTarget();const pr=$('prompt');
+    if(target){
+      let txt;if(target.type==='npc')txt='Sprechen: '+target.o.def.name;else{const m=missingFor(target.go);txt=m.length?'Tor '+target.go.def.name+' · noch '+m.length+' Aufgabe'+(m.length>1?'n':''):'Wissens-Check: '+target.go.def.name;}
+      pr.innerHTML='<kbd>E</kbd>'+txt;pr.hidden=false;
+    }else pr.hidden=true;
+  }else{target=null;}
+}
+
+/* ---------- Start ---------- */
+function init(){
+  buildNPCs();buildGates();
+  for(const go of gateObjs){go.memb.visible=false;go.lab.visible=false;}
+  requestAnimationFrame(t=>{last=t;tick(t);});
+}
+let started=false;const boot=()=>{if(started)return;started=true;init();};
+if(document.fonts&&document.fonts.load){Promise.race([document.fonts.load('700 30px "Pixelify Sans"'),new Promise(r=>setTimeout(r,1500))]).then(boot,boot);}else boot();
+})();
+</script>

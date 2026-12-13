@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reise durchs Herz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: randlose 3D-Bühne. Oben links steht der Ort, unten die Erklärung mit der Steuerung, beides als dunkles Glas. */
+  --blood:#17050a;
+  --glass:rgba(24,6,11,.66);
+  --line:rgba(255,226,214,.17);
+  --ink:#fdeee6;
+  --ink-dim:rgba(253,238,230,.7);
+  --venous:#98a4f5;
+  --arterial:#ff6a55;
+  --bone:#f6e2d2;
+  --display:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --body:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --ox:0;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--blood);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 50%,transparent 52%,rgba(60,0,8,.55) 100%);opacity:calc(.55 + .45*var(--beat,0))}
+#fade{position:fixed;inset:0;pointer-events:none;background:var(--blood);opacity:0;transition:opacity .2s}
+#fade.on{opacity:1}
+#scrim{position:fixed;left:0;right:0;top:0;height:190px;pointer-events:none;background:linear-gradient(rgba(16,3,7,.78),rgba(16,3,7,0))}
+
+/* Beschriftungen im Raum */
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;letter-spacing:.01em;white-space:nowrap;opacity:0;transition:opacity .25s;will-change:transform}
+.lab.on{opacity:1}
+.lab i{width:7px;height:7px;border-radius:50%;background:var(--bone);box-shadow:0 0 0 3px rgba(246,226,210,.22);flex:none;margin-left:-3.5px}
+.lab span{background:rgba(20,5,9,.72);border:1px solid var(--line);padding:2px 7px 3px;border-radius:4px}
+
+/* Ort */
+#hud{position:fixed;left:16px;top:14px;right:76px;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-width:520px}
+.kicker{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+#hud h1{font-family:var(--display);font-weight:400;font-size:clamp(28px,7.4vw,40px);line-height:1.02;margin:0;text-wrap:balance;text-shadow:0 1px 14px rgba(10,0,3,.7)}
+#latin{font-family:var(--display);font-style:italic;font-size:17px;color:var(--ink-dim);text-shadow:0 1px 10px rgba(10,0,3,.8)}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 9px 4px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{width:8px;height:8px;border-radius:50%;background:var(--venous);background:color-mix(in srgb,var(--arterial) calc(var(--ox)*100%),var(--venous))}
+#ecgbox{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:11px;color:var(--ink-dim);font-weight:500;letter-spacing:.04em}
+#ecg{width:120px;height:34px}
+
+/* Schalter oben rechts */
+#tools{position:fixed;right:14px;top:14px;display:flex;flex-direction:column;gap:8px}
+.ib{width:44px;height:44px;border-radius:50%;background:var(--glass);border:1px solid var(--line);display:grid;place-items:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ib[aria-pressed="false"]{color:rgba(253,238,230,.42)}
+.ib[aria-pressed="false"] .cut{display:block}
+.cut{display:none}
+
+/* Erklärung + Steuerung */
+#dock{position:fixed;left:16px;right:16px;bottom:14px;max-width:560px;display:flex;flex-direction:column;gap:8px}
+#card{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:11px 14px 12px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:left;width:100%}
+#card p{margin:0;font-size:14px;line-height:1.45;max-width:65ch;user-select:text;-webkit-user-select:text}
+#card .look{margin-top:6px;color:var(--bone);font-size:13px}
+#card.small p.txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#card.small .look{display:none}
+#card .more{display:block;margin-top:2px;padding:6px 0 0;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim)}
+#strip{display:flex;gap:3px;align-items:center}
+#strip button{flex:1;height:22px;display:flex;align-items:center}
+#strip button span{display:block;width:100%;height:5px;border-radius:3px;background:rgba(253,238,230,.2);overflow:hidden;position:relative}
+#strip button.done span{background:rgba(253,238,230,.5)}
+#strip button.now span{background:rgba(253,238,230,.24)}
+#strip button.now span::after{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--p,0));background:var(--bone)}
+#bar{display:flex;align-items:center;gap:8px}
+.tb{height:46px;min-width:46px;border-radius:23px;background:var(--glass);border:1px solid var(--line);display:grid;place-items:center;padding:0 12px;font-size:13px;font-weight:600;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-variant-numeric:tabular-nums}
+.tb svg{width:19px;height:19px;fill:currentColor}
+#play{background:var(--bone);color:#2a0a10;border-color:transparent;min-width:58px}
+#mode{margin-left:auto;display:flex;padding:3px;gap:0;height:46px;border-radius:23px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#mode button{padding:0 13px;border-radius:20px;font-size:13px;font-weight:600;color:var(--ink-dim)}
+#mode button[aria-pressed="true"]{background:rgba(253,238,230,.16);color:var(--ink)}
+
+/* Steuerknüppel fürs freie Schwimmen */
+#stick{position:fixed;left:22px;bottom:150px;width:118px;height:118px;border-radius:50%;background:rgba(24,6,11,.4);border:1px solid var(--line);touch-action:none;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(246,226,210,.82)}
+body.free #stick{display:block}
+body.free #card{display:none}
+#hint{position:fixed;left:50%;bottom:284px;transform:translateX(-50%);font-size:12px;background:var(--glass);border:1px solid var(--line);padding:5px 11px;border-radius:99px;white-space:nowrap;opacity:0;transition:opacity .4s;pointer-events:none}
+#hint.on{opacity:1}
+
+/* Stationsliste */
+#menu{position:fixed;inset:0;background:rgba(14,3,6,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;overflow:auto;padding:18px 16px 28px}
+#menu.on{display:block}
+#menu header{display:flex;align-items:baseline;justify-content:space-between;max-width:520px;margin:0 auto 10px}
+#menu h2{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+#menu ol{list-style:none;margin:0 auto;padding:0;max-width:520px;display:flex;flex-direction:column}
+#menu li button{width:100%;display:grid;grid-template-columns:30px 1fr;gap:2px 8px;text-align:left;padding:9px 4px;border-bottom:1px solid var(--line)}
+#menu li .no{font-size:12px;color:var(--ink-dim);font-variant-numeric:tabular-nums;padding-top:3px}
+#menu li .nm{font-size:16px;font-weight:500}
+#menu li .lt{grid-column:2;font-family:var(--display);font-style:italic;color:var(--ink-dim);font-size:15px}
+#menu li button[aria-current="true"] .nm{color:var(--arterial)}
+.txtb{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:10px 4px}
+
+/* Start */
+#intro{position:fixed;inset:0;display:flex;align-items:flex-end;padding:22px 20px 26px;background:linear-gradient(rgba(16,3,7,.5),rgba(16,3,7,.9) 62%)}
+#intro .in{max-width:480px;display:flex;flex-direction:column;gap:12px}
+#intro h1{font-family:var(--display);font-weight:400;font-size:clamp(44px,13vw,68px);line-height:.95;margin:0;text-wrap:balance}
+#intro h1 em{font-style:italic;color:var(--arterial)}
+#intro p{margin:0;max-width:60ch;color:var(--ink-dim)}
+#intro ul{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14px}
+#intro li{display:grid;grid-template-columns:108px 1fr;gap:10px}
+#intro li b{font-weight:600}
+#intro li span{color:var(--ink-dim)}
+#load{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+#load .track{height:4px;border-radius:2px;background:rgba(253,238,230,.16);overflow:hidden}
+#load .fill{height:100%;width:0;background:var(--bone);transition:width .15s}
+#load small{font-size:12px;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+#go{align-self:flex-start;height:52px;padding:0 26px;border-radius:26px;background:var(--bone);color:#2a0a10;font-weight:600;font-size:16px;margin-top:2px}
+#go[disabled]{opacity:.38;cursor:default}
+#intro .note{font-size:12px;color:var(--ink-dim)}
+body:not(.live) #hud,body:not(.live) #tools,body:not(.live) #dock,body:not(.live) #scrim,body:not(.live) #labels{visibility:hidden}
+body.live #intro{display:none}
+@media (min-width:760px){
+  #hud{left:28px;top:22px}#tools{right:24px;top:22px}#dock{left:28px;bottom:24px}#intro{padding:48px}
+  #stick{left:auto;right:36px;bottom:36px}
+  #hint{bottom:96px}
+}
+@media (max-height:520px){#card{display:none}#scrim{height:120px}#ecgbox{display:none}}
+@media (prefers-reduced-motion:reduce){.lab,#fade,#hint,#load .fill{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Blick aus dem Blutstrom in das Herz"></canvas>
+<div id="vig"></div>
+<div id="scrim"></div>
+<div id="labels"></div>
+
+<div id="hud">
+  <div class="kicker" id="kick">Station 01 / 15</div>
+  <h1 id="name">Untere Hohlvene</h1>
+  <div id="latin">Vena cava inferior</div>
+  <div id="chips">
+    <span class="chip"><b></b><span id="sat">O₂-Sättigung 75 %</span></span>
+    <span class="chip" id="press">Druck 2–6 mmHg</span>
+  </div>
+  <div id="ecgbox"><canvas id="ecg" width="240" height="68" aria-hidden="true"></canvas><span id="phase">Diastole</span></div>
+</div>
+
+<div id="tools">
+  <button class="ib" id="bMenu" aria-label="Stationen anzeigen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <button class="ib" id="bLab" aria-pressed="true" aria-label="Beschriftungen ein- oder ausblenden"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/><path class="cut" d="M3 21 21 3"/></svg></button>
+  <button class="ib" id="bSnd" aria-pressed="true" aria-label="Herzton ein- oder ausschalten"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="cut" d="M3 21 21 3"/></svg></button>
+</div>
+
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="hint"></div>
+
+<div id="dock">
+  <div id="card" class="small">
+    <p class="txt" id="txt"></p>
+    <p class="look" id="look"></p>
+    <button class="more" id="more" aria-expanded="false">Mehr lesen</button>
+  </div>
+  <div id="strip" role="group" aria-label="Stationen"></div>
+  <div id="bar">
+    <button class="tb" id="prev" aria-label="Vorherige Station"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14l-10-7z"/></svg></button>
+    <button class="tb" id="play" aria-label="Treiben starten oder anhalten"><svg viewBox="0 0 24 24" id="icPlay"><path d="M7 4v16l13-8z"/></svg></button>
+    <button class="tb" id="next" aria-label="Nächste Station"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
+    <button class="tb" id="speed" aria-label="Tempo ändern">1×</button>
+    <div id="mode" role="group" aria-label="Fortbewegung">
+      <button id="mRail" aria-pressed="true">Treiben</button>
+      <button id="mFree" aria-pressed="false">Frei</button>
+    </div>
+  </div>
+</div>
+
+<div id="menu" role="dialog" aria-label="Stationen">
+  <header><h2>Stationen</h2><button class="txtb" id="mClose">Schließen</button></header>
+  <ol id="mList"></ol>
+</div>
+
+<div id="intro">
+  <div class="in">
+    <div class="kicker">Begehbare Anatomie</div>
+    <h1>Reise durchs <em>Herz</em></h1>
+    <p>Du bist ein rotes Blutkörperchen. Der Blutstrom trägt dich einmal durch den ganzen Kreislauf: Hohlvene, rechtes Herz, Lunge, linkes Herz, Aorta.</p>
+    <ul>
+      <li><b>Umsehen</b><span>Über das Bild ziehen. Doppeltippen blickt wieder nach vorn.</span></li>
+      <li><b>Treiben</b><span>Der Strom nimmt dich mit. Anhalten, Tempo und Stationen stehen unten.</span></li>
+      <li><b>Frei</b><span>Mit dem Steuerknüppel selbst durch die Kammern schwimmen.</span></li>
+    </ul>
+    <div id="load"><div class="track"><div class="fill" id="fill"></div></div><small id="lmsg">Herz wird aufgebaut …</small></div>
+    <button id="go" disabled>Tour starten</button>
+    <div class="note">Mit Herzton. Maßstab und Kreislauf sind verkürzt, das Blut ist durchsichtig dargestellt.</div>
+  </div>
+</div>
+<div id="fade"></div>
+
+<script>
+// Prozedurales Herzmodell: der Blutraum (Lumen) als Distanzfeld. Negativ = im Blut, positiv = Gewebe.
+// Koordinaten in cm: x = links (des Patienten), y = oben, z = vorn.
+const HeartModel = (() => {
+'use strict';
+
+// ---------- Vektor-Helfer ----------
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const mad=(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const norm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];};
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*0.25;};
+const smax=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.max(a,b)+h*h*k*0.25;};
+const TAU=Math.PI*2;
+
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+
+// ---------- Wertrauschen ----------
+const NT=new Float32Array(32768);{const r=rng(1234);for(let i=0;i<32768;i++)NT[i]=r();}
+function vnoise(x,y,z){
+  const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z);
+  let xf=x-xi,yf=y-yi,zf=z-zi; xf=xf*xf*(3-2*xf);yf=yf*yf*(3-2*yf);zf=zf*zf*(3-2*zf);
+  const x0=xi&31,x1=(xi+1)&31,y0=(yi&31)<<5,y1=((yi+1)&31)<<5,z0=(zi&31)<<10,z1=((zi+1)&31)<<10;
+  const a=NT[x0|y0|z0],b=NT[x1|y0|z0],c=NT[x0|y1|z0],d=NT[x1|y1|z0];
+  const e=NT[x0|y0|z1],f=NT[x1|y0|z1],g=NT[x0|y1|z1],h=NT[x1|y1|z1];
+  const ab=a+(b-a)*xf,cd=c+(d-c)*xf,ef=e+(f-e)*xf,gh=g+(h-g)*xf;
+  const abcd=ab+(cd-ab)*yf,efgh=ef+(gh-ef)*yf;
+  return abcd+(efgh-abcd)*zf;
+}
+
+// ---------- Landmarken ----------
+const TV={c:[-2.5,-0.6,0.8], n:norm([0.72,-0.42,0.55]), r:1.55};   // Trikuspidalklappe
+const MV={c:[0.9,0.8,-2.4],  n:norm([0.5,-0.55,0.67]),  r:1.35};   // Mitralklappe
+const AV={c:[-0.8,1.8,-0.2], n:norm([-0.45,0.82,0.35]), r:1.1};    // Aortenklappe
+const PV={c:[1.2,3.0,2.3],   n:norm([0.18,0.86,-0.47]), r:1.15};   // Pulmonalklappe
+const RAc=[-4.0,0.5,-0.8], RAr=[2.0,2.6,2.2];
+const LAc=[-0.45,2.2,-3.7], LAr=[2.6,1.9,1.8];
+const LV0=[1.0,-0.2,-0.9], LV1=[4.35,-3.76,1.37], LVr0=2.0, LVr1=0.75;
+const LVax=norm(sub(LV1,LV0));
+const RVin0=mad(TV.c,TV.n,0.9), RVin1=[2.3,-3.7,3.2];
+const RVb=[0.1,-1.7,3.2], RVbr=[2.6,2.1,1.8];
+const RVo0=[0.4,-0.4,3.4];
+const RVax=norm(sub(RVin1,RVin0));
+const LVOT0=[0.5,0.3,-0.5];
+const GAP=0.15, SEPT=0.85, WALL=0.5;
+
+// ---------- Kapselgruppen mit Gitterbeschleunigung ----------
+const GX0=-11,GY0=-17,GZ0=-11,GNX=29,GNY=32,GNZ=19;
+function cellOf(x,y,z){const i=Math.floor(x-GX0),j=Math.floor(y-GY0),k=Math.floor(z-GZ0);
+  if(i<0||j<0||k<0||i>=GNX||j>=GNY||k>=GNZ)return -1;return i+GNX*(j+GNY*k);}
+class CapGroup{
+  constructor(margin=0.9){this.d=[];this.n=0;this.cells=null;this.data=null;this.margin=margin;}
+  add(a,b,r1,r2){const ba=sub(b,a),l2=dot(ba,ba);this.d.push(a[0],a[1],a[2],ba[0],ba[1],ba[2],l2>1e-9?1/l2:0,r1,r2-r1);this.n++;}
+  sphere(c,r){this.add(c,c,r,r);}
+  build(){
+    const D=this.data=new Float64Array(this.d),tmp=new Map();
+    for(let q=0;q<this.n;q++){const o=q*9,rm=Math.max(D[o+7],D[o+7]+D[o+8])+this.margin;
+      const lo=[0,0,0],hi=[0,0,0];
+      for(let c=0;c<3;c++){const a=D[o+c],b=a+D[o+3+c];lo[c]=Math.min(a,b)-rm;hi[c]=Math.max(a,b)+rm;}
+      const i0=Math.max(0,Math.floor(lo[0]-GX0)),i1=Math.min(GNX-1,Math.floor(hi[0]-GX0));
+      const j0=Math.max(0,Math.floor(lo[1]-GY0)),j1=Math.min(GNY-1,Math.floor(hi[1]-GY0));
+      const k0=Math.max(0,Math.floor(lo[2]-GZ0)),k1=Math.min(GNZ-1,Math.floor(hi[2]-GZ0));
+      for(let k=k0;k<=k1;k++)for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const ci=i+GNX*(j+GNY*k);let l=tmp.get(ci);if(!l){l=[];tmp.set(ci,l);}l.push(q);}
+    }
+    this.cells=new Array(GNX*GNY*GNZ).fill(null);
+    for(const [ci,l] of tmp)this.cells[ci]=new Int16Array(l);
+  }
+  eval(x,y,z){return this.at(cellOf(x,y,z),x,y,z);}
+  at(ci,x,y,z){
+    if(ci<0)return this.margin;const list=this.cells[ci];if(!list)return this.margin;
+    const D=this.data;let d=1e9;
+    for(let q=0;q<list.length;q++){const o=list[q]*9;
+      const pax=x-D[o],pay=y-D[o+1],paz=z-D[o+2],bx=D[o+3],by=D[o+4],bz=D[o+5];
+      let h=(pax*bx+pay*by+paz*bz)*D[o+6];h=h<0?0:h>1?1:h;
+      const dx=pax-bx*h,dy=pay-by*h,dz=paz-bz*h;
+      const dd=Math.sqrt(dx*dx+dy*dy+dz*dz)-D[o+7]-D[o+8]*h;if(dd<d)d=dd;}
+    return d;
+  }
+}
+function capD(x,y,z,a,b,r1,r2){
+  const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],pax=x-a[0],pay=y-a[1],paz=z-a[2];
+  let h=(pax*bx+pay*by+paz*bz)/(bx*bx+by*by+bz*bz);h=h<0?0:h>1?1:h;
+  const dx=pax-bx*h,dy=pay-by*h,dz=paz-bz*h;
+  return Math.sqrt(dx*dx+dy*dy+dz*dz)-r1-(r2-r1)*h;
+}
+function ellD(x,y,z,c,r){
+  const px=x-c[0],py=y-c[1],pz=z-c[2];
+  const ax=px/r[0],ay=py/r[1],az=pz/r[2],bx=ax/r[0],by=ay/r[1],bz=az/r[2];
+  const k0=Math.sqrt(ax*ax+ay*ay+az*az),k1=Math.sqrt(bx*bx+by*by+bz*bz);
+  return k1>1e-6?k0*(k0-1)/k1:-Math.min(r[0],r[1],r[2]);
+}
+function cylD(x,y,z,c,n,r,h0,h1){ // gerader Zylinder entlang n, axial von h0 bis h1
+  const px=x-c[0],py=y-c[1],pz=z-c[2],ax=px*n[0]+py*n[1]+pz*n[2];
+  const rad=Math.sqrt(Math.max(px*px+py*py+pz*pz-ax*ax,0))-r, ay=Math.max(h0-ax,ax-h1);
+  const o1=rad>0?rad:0,o2=ay>0?ay:0;
+  return Math.min(Math.max(rad,ay),0)+Math.sqrt(o1*o1+o2*o2);
+}
+
+// ---------- Splines ----------
+function cr(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t;
+  return 0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);}
+function splineSamples(pts,step){ // offene Catmull-Rom-Kurve durch [x,y,z,r]
+  const out=[],n=pts.length;
+  for(let i=0;i<n-1;i++){const p0=pts[Math.max(i-1,0)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(i+2,n-1)];
+    const m=Math.max(1,Math.ceil(len(sub(p2,p1))/step));
+    for(let j=0;j<m;j++){const t=j/m;out.push({p:[cr(p0[0],p1[0],p2[0],p3[0],t),cr(p0[1],p1[1],p2[1],p3[1],t),cr(p0[2],p1[2],p2[2],p3[2],t)],r:p1[3]+(p2[3]-p1[3])*t,c:i+t});}}
+  const l=pts[n-1];out.push({p:[l[0],l[1],l[2]],r:l[3],c:n-1});return out;
+}
+function tube(group,pts,step=0.4){const s=splineSamples(pts,step);
+  for(let i=0;i<s.length-1;i++){const g=typeof group==='function'?group((s[i].c+s[i+1].c)/2):group;g.add(s[i].p,s[i+1].p,s[i].r,s[i+1].r);}}
+
+// ---------- Gefäße ----------
+const G={ven:new CapGroup(),aurR:new CapGroup(),pt:new CapGroup(),pvn:new CapGroup(),aurL:new CapGroup(),ao:new CapGroup(),
+  lungA:new CapGroup(),lungC:new CapGroup(),lungV:new CapGroup(),bodyA:new CapGroup(),bodyC:new CapGroup(),bodyV:new CapGroup(),solid:new CapGroup()};
+
+function vframe(n,ref,pos){let e1=norm(sub(ref,mul(n,dot(ref,n))));let e2=cross(n,e1);if(pos&&dot(e2,pos)<0)e2=mul(e2,-1);return [e1,e2];}
+const fTV=vframe(TV.n,[0.8,0.2,-0.55],[0,0.6,0.8]);     // e1 = septal, e2 = vorn
+const fMV=vframe(MV.n,sub(AV.c,MV.c),null);              // e1 = zur Aortenklappe
+const fAV=vframe(AV.n,[0,0,1],[1,0,0]);                  // e1 = vorn, e2 = links
+const fPV=vframe(PV.n,[0,0,1],[1,0,0]);
+const vdir=(f,th)=>add(mul(f[0],Math.cos(th)),mul(f[1],Math.sin(th)));
+
+// Hohlvenen, Sinus coronarius
+tube(G.ven,[[-4.2,12.6,-1.5,0.35],[-4.2,11,-1.5,0.9],[-4.2,6,-1.4,1.0],[-4.15,2.5,-1.2,1.05]]);
+tube(G.ven,[[-3.9,-1.1,-1.5,1.2],[-3.7,-4.5,-1.9,1.15],[-3.6,-8,-2.2,1.1]]);
+tube(G.ven,[[-2.9,-1.25,-1.5,0.5],[-1.6,-1.35,-2.6,0.42],[0.0,-1.0,-3.6,0.3],[1.6,-0.6,-4.0,0.14]],0.3);
+// rechtes Herzohr
+tube(G.aurR,[[-3.7,1.9,0.5,1.15],[-2.9,2.6,1.5,0.8],[-2.1,2.9,2.0,0.45]],0.3);
+// Truncus pulmonalis + Lungenarterien
+tube(G.pt,[[...PV.c,1.15],[...mad(PV.c,PV.n,0.9),1.25],[1.45,4.3,0.9,1.25],[1.6,5.4,-0.8,1.15]]);
+tube(G.pt,[[1.6,5.4,-0.8,1.0],[3.6,5.9,-2.2,0.95],[6.0,6.0,-3.1,0.85],[8.0,6.1,-3.5,0.75]]);
+tube(G.pt,[[1.6,5.4,-0.8,1.0],[-0.6,5.5,-2.2,0.95],[-3.0,5.3,-3.5,0.9],[-5.5,5.2,-4.3,0.72],[-8.2,5.3,-4.6,0.3]]);
+for(let k=0;k<3;k++)G.pt.sphere(add(mad(PV.c,PV.n,0.5),mul(vdir(fPV,k*TAU/3),0.7)),0.6);
+// Lungenvenen
+tube(G.pvn,[[-2.4,3.0,-4.4,0.7],[-4.6,3.6,-5.2,0.62],[-7.5,4.0,-5.6,0.3]]);
+tube(G.pvn,[[-2.4,1.5,-4.5,0.7],[-4.6,0.8,-5.3,0.62],[-7.5,0.2,-5.8,0.3]]);
+tube(G.pvn,[[1.6,3.0,-4.3,0.7],[4.0,3.7,-4.6,0.62],[7.0,4.2,-4.6,0.3]]);
+tube(G.pvn,[[1.6,1.5,-4.5,0.7],[4.0,0.9,-5.0,0.65],[6.5,0.6,-5.2,0.62]]);
+// linkes Herzohr
+tube(G.aurL,[[1.5,2.9,-3.0,0.95],[2.7,3.1,-1.9,0.7],[3.5,3.0,-0.7,0.4]],0.3);
+// Ausflusstrakt, Aorta
+G.ao.add(LVOT0,AV.c,1.2,1.1);
+tube(G.ao,[[...AV.c,1.1],[...mad(AV.c,AV.n,0.7),1.25],[-1.75,4.0,0.5,1.3],[-2.0,5.6,0.6,1.3],[-1.9,7.3,0.2,1.25],[-1.0,8.7,-1.4,1.2],[0.5,9.0,-3.8,1.15],
+  [1.5,8.2,-6.0,1.1],[1.8,6.0,-7.2,1.05],[1.7,2.0,-7.5,1.05],[1.5,-3,-7.5,1.0],[1.3,-7,-7.2,1.0]]);
+for(let k=0;k<3;k++)G.ao.sphere(add(mad(AV.c,AV.n,0.6),mul(vdir(fAV,k*TAU/3),0.72)),0.7);
+tube(G.ao,[[-1.3,8.4,-0.9,0.62],[-1.9,10.5,-1.1,0.55],[-2.3,12.6,-1.2,0.3]]);   // Truncus brachiocephalicus
+tube(G.ao,[[-0.2,8.95,-2.6,0.42],[-0.2,10.8,-2.7,0.38],[-0.2,12.6,-2.8,0.25]]); // A. carotis communis sin.
+tube(G.ao,[[0.9,8.8,-4.6,0.5],[1.6,10.6,-4.9,0.45],[2.3,12.6,-5.0,0.28]]);      // A. subclavia sin.
+const corR0=add(mad(AV.c,AV.n,0.9),mul(vdir(fAV,0),1.15)), corL0=add(mad(AV.c,AV.n,0.9),mul(vdir(fAV,TAU/3),1.15));
+{const dR=vdir(fAV,0),dL=vdir(fAV,TAU/3);
+ tube(G.ao,[[...corR0,0.2],[...mad(corR0,dR,0.9),0.2],[...add(mad(corR0,dR,1.5),[-0.5,-0.4,0.1]),0.12]],0.25);
+ tube(G.ao,[[...corL0,0.22],[...mad(corL0,dL,0.9),0.22],[...add(mad(corL0,dL,1.5),[0.3,-0.3,0.3]),0.13]],0.25);}
+// Lungenschleife (linke Lunge) und Körperschleife – stark verkürzt
+const LUNG=[[8.0,6.1,-3.5,0.75],[10.2,6.5,-3.2,0.6],[12.2,6.2,-2.4,0.42],[13.6,5.0,-1.9,0.31],[14.2,3.4,-2.1,0.29],[14.0,1.9,-2.9,0.29],[13.0,0.9,-3.9,0.34],[11.2,0.5,-4.7,0.48],[8.8,0.5,-5.1,0.58],[6.5,0.6,-5.2,0.62]];
+tube(c=>c<2.6?G.lungA:c<5.6?G.lungC:G.lungV,LUNG,0.3);
+const BODY=[[1.3,-7,-7.2,1.0],[1.1,-10,-6.9,0.8],[0.5,-12.6,-6.0,0.5],[-0.5,-14.0,-4.9,0.32],[-1.7,-14.4,-3.8,0.29],[-2.7,-13.8,-2.9,0.29],[-3.3,-12.4,-2.4,0.42],[-3.55,-10.4,-2.2,0.75],[-3.6,-8,-2.2,1.1]];
+tube(c=>c<2.6?G.bodyA:c<5.5?G.bodyC:G.bodyV,BODY,0.3);
+for(const k in G)if(k!=='solid')G[k].build();
+
+// ---------- Distanzfeld ----------
+let featOn=false, fossa=null, pectK=norm([0.1,1,0.25]);
+const cristaM=norm([-0.45,0,0.9]);
+const S={}; // Teil-Distanzen des letzten Aufrufs (für Farben)
+function ridge(n,w){const r=1-Math.abs(2*n-1)*w;return r<=0?0:r*r*(3-2*r);}
+
+function sdf(x,y,z){
+  const tvp=(x-TV.c[0])*TV.n[0]+(y-TV.c[1])*TV.n[1]+(z-TV.c[2])*TV.n[2];
+  const mvp=(x-MV.c[0])*MV.n[0]+(y-MV.c[1])*MV.n[1]+(z-MV.c[2])*MV.n[2];
+  // linkes Herz
+  const ci=cellOf(x,y,z);
+  const dAO=G.ao.at(ci,x,y,z);
+  let dLAe=ellD(x,y,z,LAc,LAr);dLAe=smax(dLAe,mvp+GAP,0.2);
+  const dPVn=G.pvn.at(ci,x,y,z),dAurL=G.aurL.at(ci,x,y,z);
+  const dLAb=smin(dLAe,dAurL,0.35);
+  let dLA=smin(dLAb,dPVn,0.4);if(dAO<0.88)dLA=smax(dLA,0.4-dAO,0.12);
+  const dLVc=capD(x,y,z,LV0,LV1,LVr0,LVr1);
+  const dLV=smax(dLVc,GAP-mvp,0.2);
+  let dL=Math.min(dLA,smin(dLV,dAO,0.35));
+  dL=smin(dL,cylD(x,y,z,MV.c,MV.n,MV.r,-0.9,0.35),0.18);
+  // rechtes Herz
+  let dRAe=ellD(x,y,z,RAc,RAr);dRAe=smax(dRAe,tvp+GAP,0.2);
+  const dVen=G.ven.at(ci,x,y,z),dAurR=G.aurR.at(ci,x,y,z);
+  const dRAb=smin(dRAe,dAurR,0.35);
+  const dRA=smin(dRAb,dVen,0.45);
+  let dRV=smin(smin(capD(x,y,z,RVin0,RVin1,1.9,0.95),ellD(x,y,z,RVb,RVbr),0.7),capD(x,y,z,RVo0,PV.c,1.55,1.15),0.6);
+  dRV=smax(dRV,GAP-tvp,0.2);
+  dRV=smax(dRV,SEPT-dLVc,0.4);
+  const dPT=G.pt.at(ci,x,y,z);
+  let dR=Math.min(dRA,smin(dRV,dPT,0.25));
+  dR=smin(dR,cylD(x,y,z,TV.c,TV.n,TV.r,-0.8,0.35),0.18);
+  if(dL<0.7)dR=smax(dR,WALL-dL,0.15);
+  // Kapillarschleifen
+  const dLuA=G.lungA.at(ci,x,y,z),dLuC=G.lungC.at(ci,x,y,z),dLuV=G.lungV.at(ci,x,y,z);
+  const dBoA=G.bodyA.at(ci,x,y,z),dBoC=G.bodyC.at(ci,x,y,z),dBoV=G.bodyV.at(ci,x,y,z);
+  let d=Math.min(dR,dL,dLuA,dLuC,dLuV,dBoA,dBoC,dBoV);
+  S.RA=dRAb;S.Ven=Math.min(dVen,dBoV);S.RV=dRV;S.PT=Math.min(dPT,dLuA);S.LA=dLAb;S.PVn=Math.min(dPVn,dLuV);S.LV=dLV;S.AO=Math.min(dAO,dBoA);
+  S.capL=dLuC;S.capB=dBoC;S.tvp=tvp;S.mvp=mvp;S.sol=-9;S.fos=9;S.aur=Math.min(dAurR,dAurL);
+  if(!featOn){S.d=d;return d;}
+  if(d>-0.85&&d<0.8){const fade=sstep(-0.8,-0.3,d);
+    // Trabeculae carneae
+    const aRV=1-sstep(0.05,0.4,dRV-d),aLV=1-sstep(0.05,0.4,dLV-d);
+    if(aRV>0.01){
+      const w=fade*aRV*sstep(0.5,1.7,tvp)*sstep(1.7,3.1,Math.sqrt((x-PV.c[0])**2+(y-PV.c[1])**2+(z-PV.c[2])**2))*(1-sstep(0.2,1.9,y));
+      if(w>0.01){const al=(x*RVax[0]+y*RVax[1]+z*RVax[2])*-0.5,qx=x+RVax[0]*al,qy=y+RVax[1]*al,qz=z+RVax[2]*al;
+        d+=0.24*w*Math.max(ridge(vnoise(qx*1.35+3.1,qy*1.35,qz*1.35),2.2),0.55*ridge(vnoise(qx*2.7,qy*2.7+5.7,qz*2.7),2.0));}
+    }
+    if(aLV>0.01){
+      const w=fade*aLV*sstep(0.7,2.0,mvp)*sstep(0.1,0.9,capD(x,y,z,LVOT0,AV.c,1.2,1.1));
+      if(w>0.01){const al=(x*LVax[0]+y*LVax[1]+z*LVax[2])*-0.55,qx=x+LVax[0]*al,qy=y+LVax[1]*al,qz=z+LVax[2]*al;
+        d+=0.18*w*Math.max(ridge(vnoise(qx*1.8+9.2,qy*1.8,qz*1.8),2.2),0.55*ridge(vnoise(qx*3.4,qy*3.4,qz*3.4+2.2),2.0));}
+    }
+    // Musculi pectinati (rechter Vorhof vorn/seitlich, beide Herzohren)
+    const aRA=1-sstep(0.05,0.4,dRAb-d);
+    if(aRA>0.01){
+      const qx=x-RAc[0],qy=y-RAc[1],qz=z-RAc[2];
+      const front=Math.max(sstep(0.15,0.9,qx*cristaM[0]+qz*cristaM[2]),1-sstep(0.0,0.3,dAurR-d));
+      const w=fade*aRA*front*sstep(0.5,1.3,-tvp);
+      if(w>0.01){const u=(qx*pectK[0]+qy*pectK[1]+qz*pectK[2])/0.46+0.25*vnoise(x*1.3,y*0.4,z*1.3);const c=Math.cos(Math.PI*u);d+=0.13*w*sstep(0.25,1.0,c*c);}
+    }
+    const aAL=1-sstep(0.0,0.3,dAurL-d);
+    if(aAL>0.01){const u=(x*0.55+y*0.05+z*0.83)/0.4;const c=Math.cos(Math.PI*u);d+=0.12*fade*aAL*sstep(0.1,0.6,capD(x,y,z,LAc,LAc,1.9,1.9)+0.3)*sstep(0.25,1.0,c*c);}
+    // organische Unregelmäßigkeit der Kammerwände
+    const aCh=Math.max(aRV,aLV,aRA,1-sstep(0.05,0.4,dLAb-d));
+    if(aCh>0.01)d+=0.16*fade*aCh*(vnoise(x*0.75+11,y*0.75,z*0.75)-0.5);
+  }
+  // Papillarmuskeln, Moderatorband, Crista terminalis …
+  const dS=G.solid.at(ci,x,y,z);
+  if(dS<0.89){S.sol=-dS;d=smax(d,-dS,0.16);}
+  if(fossa){const fx=x-fossa.c[0],fy=y-fossa.c[1],fz=z-fossa.c[2],f2=fx*fx+fy*fy+fz*fz;
+    if(f2<6){
+      const ax=fx*fossa.n[0]+fy*fossa.n[1]+fz*fossa.n[2],rad=Math.sqrt(Math.max(f2-ax*ax,0));
+      const dish=Math.sqrt((fx+fossa.n[0]*1.6)**2+(fy+fossa.n[1]*1.6)**2+(fz+fossa.n[2]*1.6)**2)-1.85;
+      S.fos=dish;d=smin(d,dish,0.08);
+      const tor=Math.sqrt((rad-1.02)**2+(ax+0.04)**2)-0.15;d=smax(d,-tor,0.12);
+    }}
+  S.d=d;return d;
+}
+function grad(x,y,z,e=0.02){
+  const gx=sdf(x+e,y,z)-sdf(x-e,y,z),gy=sdf(x,y+e,z)-sdf(x,y-e,z),gz=sdf(x,y,z+e)-sdf(x,y,z-e);
+  return norm([gx,gy,gz]);
+}
+// Strahl vom Blutraum bis zur Wand
+function hit(o,dir,maxT=9){
+  dir=norm(dir);let t=0,tp=0;
+  for(let i=0;i<400;i++){let p=mad(o,dir,t);const d=sdf(p[0],p[1],p[2]);
+    if(d>-0.004){
+      if(d>0.004&&t>tp){let a=tp,b=t;for(let k=0;k<14;k++){const m=(a+b)/2,q=mad(o,dir,m);if(sdf(q[0],q[1],q[2])>-0.004)b=m;else a=m;}t=b;p=mad(o,dir,t);}
+      return {p,t,n:grad(p[0],p[1],p[2])};}
+    tp=t;t+=Math.max(-d*0.7,0.004);if(t>maxT)return null;}
+  return null;
+}
+function pushInside(p,margin){ // Punkt bis `margin` ins Lumen schieben
+  for(let i=0;i<12;i++){const d=sdf(p[0],p[1],p[2]);if(d<=-margin)break;const g=grad(p[0],p[1],p[2]);p=mad(p,g,-(d+margin)*0.9);}
+  return p;
+}
+
+// ---------- Binnenstrukturen ----------
+const FEAT={pm:{},labels:[]};
+function solidTube(pts,step=0.2){tube(G.solid,pts,step);}
+function papillary(origin,dir,toward,L,r0,r1){
+  const h=hit(origin,dir);const inward=mul(h.n,-1),aim=norm(sub(toward,h.p));
+  const ax=norm(add(mul(inward,0.5),mul(aim,0.8)));
+  const base=mad(h.p,h.n,0.3),mid=mad(h.p,ax,L*0.5),tip=mad(h.p,ax,L);
+  solidTube([[...base,r0*1.25],[...mid,r0],[...tip,r1]]);
+  return {base:h.p,tip:mad(tip,ax,r1*0.6),mid,ax};
+}
+const commTV=[55,195,305].map(a=>a*Math.PI/180), commMV=[60,300].map(a=>a*Math.PI/180);
+const commPt=(V,f,th,k=1)=>add(V.c,mul(vdir(f,th),V.r*k));
+function buildFeatures(){
+  // rechte Kammer: vorderer, hinterer, septaler Papillarmuskel
+  const q=[0.5,-1.9,3.0];
+  FEAT.pm.rvAnt=papillary(q,[0.25,-0.3,1],mad(commPt(TV,fTV,commTV[1]),TV.n,1.0),1.7,0.5,0.22);
+  FEAT.pm.rvPost=papillary([-0.4,-1.8,2.3],[-0.1,-1,0.05],mad(commPt(TV,fTV,commTV[2]),TV.n,0.9),1.25,0.4,0.2);
+  FEAT.pm.rvSept=papillary([-0.4,-0.6,2.6],norm(sub(LV0,[-0.4,-0.6,2.6])),mad(commPt(TV,fTV,commTV[0]),TV.n,0.8),0.75,0.3,0.17);
+  // Moderatorband: Septum -> Basis des vorderen Papillarmuskels
+  const ms=hit([1.1,-2.5,3.0],norm(sub(mad(LV0,LVax,3.6),[1.1,-2.5,3.0])));
+  if(ms){const a=mad(ms.p,ms.n,0.25),b=mad(FEAT.pm.rvAnt.base,[0,0,1],0.2),m=add(lerp(a,b,0.5),[0.1,-0.25,0]);
+    solidTube([[...a,0.3],[...lerp(a,m,0.6),0.21],[...m,0.19],[...lerp(m,b,0.5),0.21],[...b,0.32]]);FEAT.modBand=m;FEAT.modSept=ms.p;}
+  // linke Kammer: anterolateraler und posteromedialer Papillarmuskel
+  const dS=norm(sub(RVb,mad(LV0,LVax,2.13))),dAnt=mul(cross(LVax,dS),-1),dLat=mul(dS,-1),dInf=mul(dAnt,-1);
+  const qL=mad(LV0,LVax,3.1);
+  const cm=commMV.map(th=>mad(commPt(MV,fMV,th),MV.n,0.9));
+  const dAL=norm(add(dAnt,dLat)),dPM=norm(add(dInf,mul(dLat,0.5)));
+  const near=(d)=>{const pt=mad(qL,d,1.2);return len(sub(cm[0],pt))<len(sub(cm[1],pt))?0:1;};
+  FEAT.pm.lvAL=papillary(qL,dAL,cm[near(dAL)],2.0,0.55,0.25);FEAT.pm.lvAL.comm=near(dAL);
+  FEAT.pm.lvPM=papillary(qL,dPM,cm[1-near(dAL)],2.0,0.55,0.25);FEAT.pm.lvPM.comm=1-near(dAL);
+  FEAT.lvDirs={dS,dAnt,dLat,dInf};
+  // Crista terminalis
+  const e=norm([-cristaM[2],0,cristaM[0]]);const cr=[];
+  for(let a=38;a<=152;a+=6){const ph=a*Math.PI/180;const h=hit(RAc,add(mul([0,1,0],Math.cos(ph)),mul(e,Math.sin(ph))));if(h)cr.push([...mad(h.p,h.n,-0.02),0.2]);}
+  if(cr.length>3){solidTube(cr,0.25);FEAT.crista=cr[Math.floor(cr.length/2)].slice(0,3);}
+  // Valvula venae cavae inferioris (Eustachi): Falte am Vorderrand der Mündung
+  const ev=[];const eo=[-3.85,-0.9,-1.25];
+  for(let a=-65;a<=65;a+=13){const ph=a*Math.PI/180;const dir=norm([Math.sin(ph)*0.9+0.35,-0.55,Math.cos(ph)]);const h=hit(eo,dir,3);if(h)ev.push(h);}
+  if(ev.length>4){for(const lift of [0.0,0.2,0.38]){solidTube(ev.map((h,i)=>{const w=Math.sin(Math.PI*(i+0.5)/ev.length);return [...mad(h.p,h.n,-lift*w),0.13-lift*0.08];}),0.2);}
+    FEAT.eust=mad(ev[Math.floor(ev.length/2)].p,ev[Math.floor(ev.length/2)].n,-0.4);}
+  G.solid.build();
+  // Fossa ovalis im Vorhofseptum
+  const fd=norm(add(norm(sub(LAc,RAc)),[0.1,-0.42,0.05]));const fh=hit(RAc,fd);
+  if(fh)fossa={c:fh.p,n:fh.n};
+  featOn=true;
+}
+buildFeatures();
+
+// ---------- Farben / Gewichte je Wandpunkt ----------
+const COL={RA:[.76,.30,.29],Ven:[.60,.32,.43],RV:[.66,.20,.18],PT:[.74,.45,.50],LA:[.82,.36,.32],PVn:[.84,.47,.42],LV:[.71,.20,.16],AO:[.88,.60,.44],
+  capL:[.86,.66,.70],capB:[.86,.58,.50],sol:[.70,.27,.22],fos:[.90,.62,.58]};
+const CK=Object.keys(COL),SK=['RA','Ven','RV','PT','LA','PVn','LV','AO','capL','capB','sol','fos','tvp','mvp'],ST={};
+function shade(x,y,z,nx,ny,nz,out){ // n = ins Lumen zeigende Normale
+  const d=sdf(x,y,z);const T=ST;for(const k of SK)T[k]=S[k];
+  let ws=0,r=0,g=0,b=0;const W={};
+  for(const k of CK){const w=Math.exp(-Math.max(k==='sol'?(d-T.sol):(T[k]-d),0)*7);W[k]=w;ws+=w;r+=w*COL[k][0];g+=w*COL[k][1];b+=w*COL[k][2];}
+  r/=ws;g/=ws;b/=ws;
+  const a1=clamp(-sdf(x+nx*0.22,y+ny*0.22,z+nz*0.22)/0.22,0,1),a2=clamp(-sdf(x+nx*0.7,y+ny*0.7,z+nz*0.7)/0.7,0,1);
+  const cap=(W.capL+W.capB)/ws;
+  let ao=clamp(0.45*a1+0.55*a2,0,1);ao=ao+(1-ao)*clamp(cap*1.5+ (W.Ven+W.PT+W.PVn+W.AO)/ws*0.35,0,1);
+  const rigid=sstep(0.25,1.3,Math.abs(T.tvp))*sstep(0.25,1.3,Math.abs(T.mvp));
+  const semi=sstep(1.3,2.4,Math.min(Math.hypot(x-PV.c[0],y-PV.c[1],z-PV.c[2]),Math.hypot(x-AV.c[0],y-AV.c[1],z-AV.c[2])));
+  out[0]=r;out[1]=g;out[2]=b;out[3]=ao;
+  out[4]=(W.RA+W.LA)/ws*rigid;                              // Vorhofkontraktion
+  out[5]=(W.RV+W.LV+W.sol*0.6)/ws*rigid*semi;               // Kammerkontraktion
+  out[6]=(W.PT+W.AO)/ws;                                    // Arterienpuls
+  out[7]=cap*(W.capL>W.capB?1:0.5);                         // Kapillare (1 = Lunge, 0.5 = Körper)
+}
+
+// ---------- Klappen ----------
+function gridNormals(P,nu,nt){const N=new Float32Array(P.length);const id=(i,j)=>(i*(nt+1)+j)*3;
+  for(let i=0;i<=nu;i++)for(let j=0;j<=nt;j++){const a=id(Math.max(i-1,0),j),b=id(Math.min(i+1,nu),j),c=id(i,Math.max(j-1,0)),d=id(i,Math.min(j+1,nt));
+    const u=[P[b]-P[a],P[b+1]-P[a+1],P[b+2]-P[a+2]],v=[P[d]-P[c],P[d+1]-P[c+1],P[d+2]-P[c+2]];let n=cross(u,v);const l=len(n);
+    if(l<1e-7){n=[0,1,0];}else n=mul(n,1/l);const o=id(i,j);N[o]=n[0];N[o+1]=n[1];N[o+2]=n[2];}
+  return N;}
+function mergeLeaflets(parts,nu,nt){
+  const nv=(nu+1)*(nt+1),n=parts.length;const open=new Float32Array(nv*3*n),closed=new Float32Array(nv*3*n),nO=new Float32Array(nv*3*n),nC=new Float32Array(nv*3*n),uv=new Float32Array(nv*3*n),idx=new Uint16Array(nu*nt*6*n);
+  parts.forEach((p,k)=>{open.set(p.open,k*nv*3);closed.set(p.closed,k*nv*3);nO.set(gridNormals(p.open,nu,nt),k*nv*3);nC.set(gridNormals(p.closed,nu,nt),k*nv*3);uv.set(p.uv,k*nv*3);
+    let q=k*nu*nt*6;for(let i=0;i<nu;i++)for(let j=0;j<nt;j++){const a=k*nv+i*(nt+1)+j,b=a+nt+1;idx[q++]=a;idx[q++]=b;idx[q++]=a+1;idx[q++]=a+1;idx[q++]=b;idx[q++]=b+1;}});
+  return {open,closed,nO,nC,uv,idx};
+}
+function buildAVValve(V,f,comm,Lmax,coapt,funnel,pms){
+  const NU=24,NTT=10,R=V.r,n=comm.length,parts=[],chords=[];
+  const K=add(V.c,add(mul(f[0],coapt[0]*R),mul(f[1],coapt[1]*R))),Lc=0.3*R;
+  const ann=th=>{const d=vdir(f,th),h=hit(V.c,d,4),r=Math.min(h?h.t:R,R*1.12)-0.03;return {p:mad(V.c,d,r),r,d};};
+  const P=(i,u,t)=>{ // Segel i, u in [-1,1], t in [0,1]
+    const th0=comm[i],th1=comm[(i+1)%n]+(i===n-1?TAU:0),th=(th0+th1)/2+u*(th1-th0)/2,A=ann(th);
+    const L=Lc+(Lmax[i]-Lc)*Math.pow(1-Math.pow(Math.abs(u),2.2),0.9);
+    const cm=add(V.c,mul(vdir(f,u<0?th0:th1),0.86*R));
+    const E=mad(lerp(K,cm,Math.pow(Math.abs(u),1.4)),V.n,R*(0.42-0.15*Math.abs(u)));
+    let po=add(mad(V.c,A.d,A.r*(1-funnel[i]*t)),mul(V.n,0.95*L*t));
+    if(t>0.05)po=pushInside(po,0.06);
+    const pc=mad(lerp(A.p,E,t),V.n,-0.1*R*Math.sin(Math.PI*t)*(1-u*u));
+    return {po,pc};
+  };
+  for(let i=0;i<n;i++){const open=[],closed=[],uv=[];
+    for(let a=0;a<=NU;a++)for(let b=0;b<=NTT;b++){const u=-1+2*a/NU,t=b/NTT,q=P(i,u,t);open.push(...q.po);closed.push(...q.pc);uv.push(u,t,i);}
+    parts.push({open,closed,uv});}
+  for(const pm of pms){ // Chordae tendineae: Papillarmuskelspitze -> freie Segelränder beidseits der Kommissur
+    const ci=pm.comm,left=(ci+n-1)%n,right=ci;
+    for(let k=0;k<6;k++){const uu=0.18+0.8*k/5;
+      for(const [li,u] of [[left,uu],[right,-uu]]){const q=P(li,u,1);chords.push(...pm.tip,...q.po,...q.pc,u,1,li);
+        if(k%2===1){const q2=P(li,u*0.9,0.62);chords.push(...pm.tip,...q2.po,...q2.pc,u*0.9,0.62,li);}}}
+  }
+  return Object.assign(mergeLeaflets(parts,NU,NTT),{chords:new Float32Array(chords),kind:'av',c:V.c,n:V.n,r:R});
+}
+function buildSLValve(V,f){
+  const NU=22,NTT=9,R=V.r,h=0.95*R,parts=[];
+  const wr=(z,th)=>{const hh=hit(mad(V.c,V.n,z),vdir(f,th),3);return (hh?hh.t:R)-0.03;};
+  for(let k=0;k<3;k++){const thk=k*TAU/3,open=[],closed=[],uv=[];
+    for(let a=0;a<=NU;a++){const u=-1+2*a/NU,au=Math.abs(u),th=thk+u*Math.PI/3,d=vdir(f,th);
+      const za=h*Math.pow(au,1.7),W=add(mad(V.c,V.n,za),mul(d,wr(za,th)));
+      const thc=thk+Math.sign(u||1)*Math.PI/3,rc=wr(h,thc);
+      const Fc=add(mad(V.c,V.n,h*(0.74+0.26*u*u)),mul(vdir(f,thc),Math.pow(au,1.15)*rc));
+      const Fo=add(mad(V.c,V.n,h*1.02),mul(d,wr(h*1.02,th)*(0.8+0.2*au*au*au)));
+      for(let b=0;b<=NTT;b++){const t=b/NTT,bl=Math.sin(Math.PI*t)*(1-u*u);
+        const pc=add(mad(lerp(W,Fc,t),V.n,-0.2*R*bl),mul(d,0.06*R*bl)),po=mad(lerp(W,Fo,t),d,0.05*R*bl);
+        open.push(...po);closed.push(...pc);uv.push(u,t,k);}}
+    parts.push({open,closed,uv});}
+  return Object.assign(mergeLeaflets(parts,NU,NTT),{chords:new Float32Array(0),kind:'sl',c:V.c,n:V.n,r:R});
+}
+function buildValves(){
+  const pmT=[Object.assign(FEAT.pm.rvSept,{comm:0}),Object.assign(FEAT.pm.rvAnt,{comm:1}),Object.assign(FEAT.pm.rvPost,{comm:2})];
+  return {
+    tv:buildAVValve(TV,fTV,commTV,[1.2*TV.r,1.05*TV.r,1.0*TV.r],[0,0],[0.3,0.3,0.3],pmT),   // Segel: 0 vorderes, 1 hinteres, 2 septales
+    pv:buildSLValve(PV,fPV),
+    mv:buildAVValve(MV,fMV,[commMV[1]-TAU,commMV[0]],[1.42*MV.r,0.9*MV.r],[-0.3,0],[0.1,0.32],[FEAT.pm.lvAL,FEAT.pm.lvPM].map(p=>Object.assign(p,{comm:p.comm===0?1:0}))),
+    av:buildSLValve(AV,fAV)
+  };
+}
+
+// ---------- Tour-Route (geschlossener Kreislauf) ----------
+const ROUTE=[
+  [-3.3,-12.4,-2.4],[-3.55,-10.4,-2.2],[-3.6,-8,-2.2],[-3.7,-4.5,-1.9],[-3.9,-1.8,-1.5],
+  [-4.1,0.2,-1.1],[-4.2,1.6,-0.9],[-3.7,1.7,0.1],[-3.1,0.6,0.4],[...mad(TV.c,TV.n,-0.35)],[...TV.c],
+  [...mad(TV.c,TV.n,1.0)],[-0.6,-1.7,2.5],[0.9,-2.6,3.2],[1.9,-3.2,3.3],[1.75,-2.2,3.95],[1.0,-0.9,3.9],[0.75,0.6,3.4],[0.95,1.9,2.85],[...PV.c],
+  [1.38,3.9,1.6],[1.5,4.6,0.4],[2.0,5.3,-0.9],[3.6,5.85,-2.15],[6.0,6.0,-3.1],[8.0,6.1,-3.5],
+  [10.2,6.5,-3.2],[12.2,6.2,-2.4],[13.6,5.0,-1.9],[14.2,3.4,-2.1],[14.0,1.9,-2.9],[13.0,0.9,-3.9],[11.2,0.5,-4.7],[8.8,0.5,-5.1],[6.5,0.6,-5.2],
+  [4.0,0.9,-5.0],[1.9,1.4,-4.5],[0.3,1.9,-4.3],[-1.0,2.4,-4.2],[-1.6,2.6,-3.5],[-1.0,2.3,-2.9],[0.0,1.7,-2.9],[...mad(MV.c,MV.n,-0.7)],[...MV.c],
+  [...mad(MV.c,MV.n,0.9)],[2.2,-1.0,-0.9],[3.1,-2.2,0.0],[3.9,-3.25,0.95],[3.75,-3.2,1.4],[2.9,-2.25,1.0],[1.75,-1.2,0.35],[0.85,-0.2,-0.1],[0.2,0.65,-0.35],[-0.3,1.2,-0.3],[...AV.c],
+  [...mad(AV.c,AV.n,0.7)],[-1.75,4.0,0.5],[-2.0,5.6,0.6],[-1.9,7.3,0.2],[-1.0,8.7,-1.4],[0.5,9.0,-3.8],[1.5,8.2,-6.0],[1.8,6.0,-7.2],[1.7,2.0,-7.5],[1.5,-3,-7.5],[1.3,-7,-7.2],
+  [1.1,-10,-6.9],[0.5,-12.6,-6.0],[-0.5,-14.0,-4.9],[-1.7,-14.4,-3.8],[-2.7,-13.8,-2.9]
+];
+function buildPath(ds=0.05){
+  const n=ROUTE.length;let pts=[];
+  for(let i=0;i<n;i++){const p0=ROUTE[(i+n-1)%n],p1=ROUTE[i],p2=ROUTE[(i+1)%n],p3=ROUTE[(i+2)%n];
+    const m=Math.max(2,Math.ceil(len(sub(p2,p1))/0.08));
+    for(let j=0;j<m;j++){const t=j/m;pts.push([cr(p0[0],p1[0],p2[0],p3[0],t),cr(p0[1],p1[1],p2[1],p3[1],t),cr(p0[2],p1[2],p2[2],p3[2],t)]);}}
+  // von Wänden und Papillarmuskeln wegdrücken, glätten
+  let m=pts.length;
+  for(let it=0;it<30;it++){
+    for(let i=0;i<m;i++){const p=pts[i],d=sdf(p[0],p[1],p[2]);const target=0.5;
+      if(d>-target){const e=0.05,gr=[(sdf(p[0]+e,p[1],p[2])-sdf(p[0]-e,p[1],p[2]))/(2*e),(sdf(p[0],p[1]+e,p[2])-sdf(p[0],p[1]-e,p[2]))/(2*e),(sdf(p[0],p[1],p[2]+e)-sdf(p[0],p[1],p[2]-e))/(2*e)];
+        if(len(gr)<0.45)continue; // schon auf der Mittelachse
+        const g=norm(gr),tg=norm(sub(pts[(i+1)%m],pts[(i+m-1)%m]));
+        const gp=sub(g,mul(tg,dot(g,tg)));const st=Math.min((d+target)*0.5,0.06);pts[i]=mad(p,gp,-st);}}
+    const q=pts.map((p,i)=>{const a=pts[(i+m-1)%m],b=pts[(i+1)%m];return [0.25*a[0]+0.5*p[0]+0.25*b[0],0.25*a[1]+0.5*p[1]+0.25*b[1],0.25*a[2]+0.5*p[2]+0.25*b[2]];});
+    pts=q;
+  }
+  // gleichmäßig neu abtasten
+  const cum=[0];for(let i=0;i<m;i++)cum.push(cum[i]+len(sub(pts[(i+1)%m],pts[i])));
+  const L=cum[m],N=Math.round(L/ds);ds=L/N;
+  const P=new Float32Array(N*3),T=new Float32Array(N*3),Nn=new Float32Array(N*3),B=new Float32Array(N*3),Rr=new Float32Array(N);
+  let j=0;
+  for(let i=0;i<N;i++){const s=i*ds;while(cum[j+1]<s)j++;const t=(s-cum[j])/(cum[j+1]-cum[j]);const p=lerp(pts[j],pts[(j+1)%m],t);P[i*3]=p[0];P[i*3+1]=p[1];P[i*3+2]=p[2];}
+  const gp=i=>{i=((i%N)+N)%N;return [P[i*3],P[i*3+1],P[i*3+2]];};
+  for(let i=0;i<N;i++){const t=norm(sub(gp(i+2),gp(i-2)));T[i*3]=t[0];T[i*3+1]=t[1];T[i*3+2]=t[2];const p=gp(i);Rr[i]=-sdf(p[0],p[1],p[2]);}
+  const gt=i=>[T[i*3],T[i*3+1],T[i*3+2]];
+  let nv=norm(cross(gt(0),[0.2,0.1,1]));const tmp=[];
+  for(let i=0;i<N;i++){const t=gt(i);nv=norm(sub(nv,mul(t,dot(nv,t))));tmp.push(nv);}
+  // Verdrehung über die Schleife verteilen
+  const t0=gt(0);let ne=norm(sub(tmp[N-1],mul(t0,dot(tmp[N-1],t0))));
+  const ang=Math.atan2(dot(cross(tmp[0],ne),t0),dot(tmp[0],ne));
+  for(let i=0;i<N;i++){const t=gt(i),a=-ang*i/N,c=Math.cos(a),s=Math.sin(a),v=tmp[i],w=cross(t,v);
+    const r=[v[0]*c+w[0]*s,v[1]*c+w[1]*s,v[2]*c+w[2]*s],b=cross(t,r);
+    Nn[i*3]=r[0];Nn[i*3+1]=r[1];Nn[i*3+2]=r[2];B[i*3]=b[0];B[i*3+1]=b[1];B[i*3+2]=b[2];}
+  const path={N,ds,L,P,T,Nrm:Nn,B,R:Rr};
+  path.sNear=(pt,s0=0,s1=L)=>{let best=1e9,bs=s0;for(let i=Math.floor(s0/ds);i<=Math.floor(s1/ds);i++){const k=((i%N)+N)%N;const d=Math.hypot(P[k*3]-pt[0],P[k*3+1]-pt[1],P[k*3+2]-pt[2]);if(d<best){best=d;bs=i*ds;}}return bs;};
+  return path;
+}
+
+// ---------- Stationen & Beschriftungen ----------
+function buildInfo(path){
+  const anchors=[[-3.3,-12.4,-2.4],[-3.9,-1.4,-1.5],mad(TV.c,TV.n,-0.9),mad(TV.c,TV.n,1.0),mad(PV.c,PV.n,-1.1),mad(PV.c,PV.n,1.2),[12.6,6.0,-2.3],[11.8,0.6,-4.5],[2.4,1.3,-4.6],
+    mad(MV.c,MV.n,-0.8),mad(MV.c,MV.n,1.0),mad(AV.c,AV.n,-1.1),mad(AV.c,AV.n,1.3),[1.8,6.0,-7.2],[0.6,-12.3,-6.1]];
+  const sv=[];let s=0;for(const a of anchors){s=path.sNear(a,s,Math.min(s+30,path.L-0.01));sv.push(s);}
+  sv[0]=0;
+  const mark={tv:path.sNear(TV.c,sv[2],sv[3]+1),pv:path.sNear(PV.c,sv[4],sv[5]),mv:path.sNear(MV.c,sv[9],sv[10]+1),av:path.sNear(AV.c,sv[11],sv[12]),
+    rvApex:path.sNear([1.9,-3.2,3.15],sv[3],sv[4]),lvApex:path.sNear([3.9,-3.25,0.95],sv[10],sv[11]),
+    lungC0:path.sNear([13.0,5.6,-2.1],sv[5],sv[7]),lungC1:path.sNear([13.4,1.2,-3.5],sv[5],sv[7]),
+    bodyC0:path.sNear([-0.1,-13.5,-5.3],sv[13],path.L),bodyC1:path.sNear([-2.9,-13.5,-2.8],sv[13],path.L)};
+  const H=(o,d)=>{const h=hit(o,d);return h?mad(h.p,h.n,-0.05):null;};
+  const lab=[];const L=(t,p,r=5)=>{if(p)lab.push({t,p,r});};
+  // rechter Vorhof
+  L('Mündung obere Hohlvene',[-4.15,2.9,-1.2],6);L('Mündung untere Hohlvene',[-3.9,-1.7,-1.5],6);
+  L('Fossa ovalis',fossa&&mad(fossa.c,fossa.n,-0.05));L('Sinus coronarius',[-2.95,-1.2,-1.45],4.5);
+  L('Crista terminalis',FEAT.crista&&mad(FEAT.crista,norm(sub(RAc,FEAT.crista)),0.15));L('Valvula Eustachii',FEAT.eust,4.5);
+  L('Musculi pectinati',H(RAc,[-0.75,0.15,0.65]));L('Rechtes Herzohr',[-3.2,2.3,1.1],5);
+  L('Trikuspidalklappe',TV.c,6);
+  L('Sinusknoten (in der Wand)',H(RAc,[-0.5,0.82,-0.05]),4.5);
+  L('AV-Knoten (in der Wand)',H(lerp([-2.95,-1.2,-1.45],add(TV.c,mul(fTV[0],TV.r)),0.55),norm(sub(LV0,RAc))),4);
+  // rechte Kammer
+  L('Vorderer Papillarmuskel',FEAT.pm.rvAnt.mid);L('Hinterer Papillarmuskel',FEAT.pm.rvPost.mid);L('Septaler Papillarmuskel',FEAT.pm.rvSept.mid,4);
+  L('Moderatorband',FEAT.modBand);L('Kammerseptum',H([0.3,-1.4,2.9],norm(sub(mad(LV0,LVax,2.2),[0.3,-1.4,2.9]))));
+  L('Trabeculae carneae',H([0.9,-2.6,3.0],[0.3,-0.2,1]));L('Chordae tendineae',lerp(FEAT.pm.rvAnt.tip,mad(TV.c,TV.n,1.2),0.45),4);
+  L('Conus arteriosus',H([0.8,1.2,2.9],[0.1,0.2,1]));L('Crista supraventricularis',H([0.2,-0.6,2.6],[-0.6,0.75,-0.3]),4.5);
+  L('Pulmonalklappe',mad(PV.c,PV.n,0.5),6);
+  // Lungenarterien
+  L('Rechte Lungenarterie',[0.3,5.45,-1.7],6);L('Linke Lungenarterie',[3.2,5.8,-1.9],6);
+  // linker Vorhof
+  L('Rechte obere Lungenvene',[-2.7,3.1,-4.5],5.5);L('Rechte untere Lungenvene',[-2.7,1.4,-4.6],5.5);
+  L('Linke obere Lungenvene',[1.9,3.1,-4.35],5.5);L('Linke untere Lungenvene',[1.9,1.45,-4.55],5.5);
+  L('Linkes Herzohr',[2.0,3.0,-2.6],5);L('Vorhofseptum',H(LAc,norm(sub(RAc,LAc))));L('Mitralklappe',MV.c,6);
+  // linke Kammer
+  L('Anterolateraler Papillarmuskel',FEAT.pm.lvAL.mid);L('Posteromedialer Papillarmuskel',FEAT.pm.lvPM.mid);
+  L('Herzspitze (Apex)',H(mad(LV0,LVax,4.6),LVax));L('Kammerseptum',H(mad(LV0,LVax,2.6),FEAT.lvDirs.dS));
+  L('Trabeculae carneae',H(mad(LV0,LVax,3.6),FEAT.lvDirs.dLat));L('Vorderes Mitralsegel',mad(add(MV.c,mul(fMV[0],MV.r*0.8)),MV.n,1.0),4.5);
+  L('Ausflusstrakt',H(lerp(LVOT0,AV.c,0.4),FEAT.lvDirs.dS),4.5);L('Aortenklappe',mad(AV.c,AV.n,0.5),6);
+  // Aorta
+  L('Abgang rechte Koronararterie',corR0,4.5);L('Abgang linke Koronararterie',corL0,4.5);L('Sinus aortae (Valsalva)',add(mad(AV.c,AV.n,0.55),mul(vdir(fAV,2*TAU/3),1.35)),4.5);
+  L('Truncus brachiocephalicus',[-1.45,9.0,-0.95],6);L('A. carotis communis sinistra',[-0.2,9.5,-2.6],6);L('A. subclavia sinistra',[1.1,9.3,-4.7],6);
+  return {sv,mark,labels:lab};
+}
+
+return {sdf,grad,hit,shade,buildValves,buildPath,buildInfo,TV,MV,AV,PV,FEAT,ROUTE,S,
+  seed:[-3.6,-8,-2.2], vec:{add,sub,mul,mad,dot,cross,len,norm,lerp,clamp,sstep}, rng, vnoise,
+  bounds:{x0:GX0,y0:GY0,z0:GZ0}};
+})();
+if(typeof module!=='undefined')module.exports=HeartModel;
+
+</script>
+<script>
+// Oberflächennetz (Surface Nets), das der Wand vom Startpunkt aus folgt: nur Zellen an der Oberfläche werden ausgewertet.
+const HeartMesher = (() => {
+'use strict';
+function* meshGen(model, cell) {
+  const sdf=model.sdf, B=model.bounds, X0=B.x0, Y0=B.y0, Z0=B.z0;
+  const key=(i,j,k)=>i|(j<<9)|(k<<18);
+  const nodes=new Map();
+  const val=(i,j,k)=>{const q=key(i,j,k);let v=nodes.get(q);if(v===undefined){v=sdf(X0+i*cell,Y0+j*cell,Z0+k*cell);nodes.set(q,v);}return v;};
+  // Startzelle: vom Blutraum aus in +x bis zur Wand
+  let si=Math.round((model.seed[0]-X0)/cell), sj=Math.round((model.seed[1]-Y0)/cell), sk=Math.round((model.seed[2]-Z0)/cell);
+  while(val(si+1,sj,sk)<0)si++;
+  const cellV=new Map(); // Zelle -> Vertexindex
+  const pos=[], nrm=[], cells=[];
+  const stack=[si,sj,sk];
+  const v=new Float64Array(8);
+  let count=0;
+  while(stack.length){
+    const k=stack.pop(), j=stack.pop(), i=stack.pop();
+    if(i<1||j<1||k<1||i>510||j>510||k>510)continue;
+    const ck=key(i,j,k); if(cellV.has(ck))continue;
+    let mask=0;
+    for(let c=0;c<8;c++){const vv=val(i+(c&1),j+((c>>1)&1),k+((c>>2)&1));v[c]=vv;if(vv<0)mask|=1<<c;}
+    if(mask===0||mask===255){cellV.set(ck,-1);continue;}
+    // Vertex: Mittel der Kantenschnittpunkte
+    let sx=0,sy=0,sz=0,n=0;
+    for(let a=0;a<8;a++)for(let ax=0;ax<3;ax++){const b=a|(1<<ax);if(b===a)continue;
+      const va=v[a],vb=v[b];if((va<0)===(vb<0))continue;const t=va/(va-vb);
+      sx+=(a&1)+(ax===0?t:0);sy+=((a>>1)&1)+(ax===1?t:0);sz+=((a>>2)&1)+(ax===2?t:0);n++;}
+    sx/=n;sy/=n;sz/=n;
+    // Gradient (trilinear an der Vertexposition), zeigt ins Gewebe
+    const x0=1-sx,y0=1-sy,z0=1-sz;
+    let gx=((v[1]-v[0])*y0+(v[3]-v[2])*sy)*z0+((v[5]-v[4])*y0+(v[7]-v[6])*sy)*sz;
+    let gy=((v[2]-v[0])*x0+(v[3]-v[1])*sx)*z0+((v[6]-v[4])*x0+(v[7]-v[5])*sx)*sz;
+    let gz=((v[4]-v[0])*x0+(v[5]-v[1])*sx)*y0+((v[6]-v[2])*x0+(v[7]-v[3])*sx)*sy;
+    const gl=Math.hypot(gx,gy,gz)||1;
+    cellV.set(ck,pos.length/3);
+    pos.push(X0+(i+sx)*cell,Y0+(j+sy)*cell,Z0+(k+sz)*cell);
+    nrm.push(-gx/gl,-gy/gl,-gz/gl); // ins Lumen
+    cells.push(i,j,k,mask);
+    // Nachbarn über Flächen mit Vorzeichenwechsel
+    const f=(m)=>{const q=mask&m;return q!==0&&q!==m;};
+    if(f(0x55))stack.push(i-1,j,k); if(f(0xAA))stack.push(i+1,j,k);
+    if(f(0x33))stack.push(i,j-1,k); if(f(0xCC))stack.push(i,j+1,k);
+    if(f(0x0F))stack.push(i,j,k-1); if(f(0xF0))stack.push(i,j,k+1);
+    if((++count&4095)===0)yield {stage:0,n:count};
+  }
+  // Vierecke um jede Kante mit Vorzeichenwechsel
+  const idx=[];
+  const P=(a,b)=>{const dx=pos[a*3]-pos[b*3],dy=pos[a*3+1]-pos[b*3+1],dz=pos[a*3+2]-pos[b*3+2];return dx*dx+dy*dy+dz*dz;};
+  const quad=(a,b,c,d,flip)=>{
+    if(a===undefined||b===undefined||c===undefined||d===undefined||a<0||b<0||c<0||d<0)return;
+    if(flip){const t=b;b=d;d=t;}
+    if(P(a,c)<=P(b,d))idx.push(a,b,c,a,c,d);else idx.push(a,b,d,b,c,d);
+  };
+  const cv=(i,j,k)=>cellV.get(key(i,j,k));
+  for(let q=0;q<cells.length;q+=4){
+    const i=cells[q],j=cells[q+1],k=cells[q+2],mask=cells[q+3];
+    const in0=mask&1;
+    if(!!(mask&2)!==!!in0)quad(cv(i,j-1,k-1),cv(i,j,k-1),cv(i,j,k),cv(i,j-1,k),!!in0);       // x-Kante
+    if(!!(mask&4)!==!!in0)quad(cv(i-1,j,k-1),cv(i-1,j,k),cv(i,j,k),cv(i,j,k-1),!!in0);       // y-Kante
+    if(!!(mask&16)!==!!in0)quad(cv(i-1,j-1,k),cv(i,j-1,k),cv(i,j,k),cv(i-1,j,k),!!in0);      // z-Kante
+  }
+  yield {stage:1,n:count};
+  // Attribute
+  const nv=pos.length/3;
+  const position=new Float32Array(pos), normal=new Int8Array(nv*4), color=new Uint8Array(nv*4), aux=new Uint8Array(nv*4);
+  const o=new Float64Array(8);
+  for(let a=0;a<nv;a++){
+    const x=pos[a*3],y=pos[a*3+1],z=pos[a*3+2],nx=nrm[a*3],ny=nrm[a*3+1],nz=nrm[a*3+2];
+    model.shade(x,y,z,nx,ny,nz,o);
+    normal[a*4]=Math.round(nx*127);normal[a*4+1]=Math.round(ny*127);normal[a*4+2]=Math.round(nz*127);
+    for(let c=0;c<4;c++){color[a*4+c]=Math.round(Math.min(Math.max(o[c],0),1)*255);aux[a*4+c]=Math.round(Math.min(Math.max(o[4+c],0),1)*255);}
+    if((a&4095)===0)yield {stage:2,n:a,total:nv};
+  }
+  return {position,normal,color,aux,index:new Uint32Array(idx),nv,nodes:nodes.size};
+}
+function meshSync(model,cell){const g=meshGen(model,cell);let r;do{r=g.next();}while(!r.done);return r.value;}
+return {meshGen,meshSync};
+})();
+if(typeof module!=='undefined')module.exports=HeartMesher;
+
+</script>
+<script>
+(() => {
+'use strict';
+const M=HeartModel,{add,sub,mul,mad,dot,cross,len,norm,lerp,clamp,sstep}=M.vec;
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const canvas=$('gl');
+const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+const coarse=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<560;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!gl){$('lmsg').textContent='Dieser Browser unterstützt kein WebGL 2. Die 3D-Ansicht kann hier nicht starten.';return;}
+
+// ---------- Stationen ----------
+const STATIONS=[
+ {n:'Untere Hohlvene',l:'Vena cava inferior',p:'2–6 mmHg',t:'Du bist ein Erythrozyt und hast deinen Sauerstoff im Körper abgegeben. Mit dem dunkelroten, sauerstoffarmen Blut treibst du durch die größte Vene des Körpers zum Herzen zurück.',k:'Vor dir öffnet sich der rechte Vorhof.'},
+ {n:'Rechter Vorhof',l:'Atrium dextrum',p:'2–6 mmHg',t:'Hier sammelt sich das Blut aus oberer und unterer Hohlvene und aus dem Sinus coronarius, der Sammelvene des Herzmuskels. Die Hinterwand ist glatt, die Vorderwand trägt kammartige Muskelleisten. In der Scheidewand liegt die Fossa ovalis, der verschlossene Rest des Foramen ovale aus der Zeit vor der Geburt.',k:'Achte auf die Crista terminalis: Sie trennt den glatten vom gerippten Wandteil.'},
+ {n:'Trikuspidalklappe',l:'Valva atrioventricularis dextra',p:'2–6 mmHg',t:'Drei Segel bilden das Ventil zwischen Vorhof und Kammer. In der Füllungsphase hängen sie offen in die Kammer. Zieht sich die Kammer zusammen, drückt das Blut sie zu. Die Sehnenfäden halten sie fest, damit sie nicht in den Vorhof durchschlagen.',k:'Der Strom wartet, bis sich die Klappe öffnet.'},
+ {n:'Rechte Kammer',l:'Ventriculus dexter',p:'25/4 mmHg',t:'Die rechte Kammer pumpt nur in die Lunge und kommt mit einer 3–5 mm dünnen Wand aus. Ihre Innenfläche ist von Muskelbalken durchzogen, den Trabeculae carneae. Drei Papillarmuskeln spannen die Sehnenfäden der Trikuspidalklappe. Das Moderatorband quert die Kammer und führt Fasern des Erregungsleitungssystems.',k:'Nach oben wird die Wand glatt: Der Conus arteriosus führt zur Pulmonalklappe.'},
+ {n:'Pulmonalklappe',l:'Valva trunci pulmonalis',p:'25 mmHg (Systole)',t:'Eine Taschenklappe aus drei halbmondförmigen Taschen. In der Austreibungsphase legt der Blutstrom sie an die Wand. Fällt der Druck in der Kammer, füllt zurückströmendes Blut die Taschen und verschließt die Öffnung.',k:'Dreh dich nach dem Durchtritt um und sieh die Taschen von oben.'},
+ {n:'Lungenstamm',l:'Truncus pulmonalis',p:'25/10 mmHg',t:'Der Lungenstamm teilt sich nach etwa 5 cm in die rechte und die linke Lungenarterie. Es sind die einzigen Arterien, die sauerstoffarmes Blut führen. Wir biegen nach links ab, zur linken Lunge.',k:'An der Gabelung zweigt die rechte Lungenarterie ab.'},
+ {n:'Lungenkapillare',l:'Gasaustausch an der Alveole',p:'ca. 10 mmHg',t:'Das Gefäß ist jetzt kaum weiter als du selbst: rund 7 µm. Durch die weniger als 1 µm dünne Blut-Luft-Schranke wandert Sauerstoff aus den Lungenbläschen an dein Hämoglobin. Kohlendioxid tritt aus dem Blut in die Atemluft über. Nach etwa einer Viertelsekunde bist du voll beladen und wirst hellrot.',k:'Helle Punkte: O₂ strömt herein. Gelbliche Punkte: CO₂ wandert hinaus.'},
+ {n:'Lungenvene',l:'Vena pulmonalis sinistra inferior',p:'6–10 mmHg',t:'Vier Lungenvenen, zwei aus jeder Lunge, führen das frisch mit Sauerstoff beladene Blut zum Herzen zurück. Es sind die einzigen Venen mit sauerstoffreichem Blut.',k:'Voraus liegt der linke Vorhof.'},
+ {n:'Linker Vorhof',l:'Atrium sinistrum',p:'6–10 mmHg',t:'Der linke Vorhof liegt am weitesten hinten im Brustkorb, direkt vor der Speiseröhre. Seine Wand ist glatt. Du siehst die Mündungen der vier Lungenvenen und den Eingang ins linke Herzohr.',k:'Die Beschriftungen zeigen dir, welche Mündung zu welcher Lungenvene gehört.'},
+ {n:'Mitralklappe',l:'Valva mitralis',p:'6–10 mmHg',t:'Die einzige Segelklappe mit nur zwei Segeln: einem großen vorderen und einem schmaleren hinteren. Zwei kräftige Papillarmuskeln halten sie über Sehnenfäden, denn sie muss dem höchsten Druck im Herzen standhalten.',k:'Durch die Öffnung siehst du schon die beiden Papillarmuskeln.'},
+ {n:'Linke Kammer',l:'Ventriculus sinister',p:'120/8 mmHg',t:'Die Hochdruckpumpe des Körpers. Ihre Wand ist mit 10–12 mm etwa dreimal so dick wie die der rechten Kammer. Mit jedem Schlag wirft sie rund 70 ml Blut in die Aorta aus. Die Höhle ist kegelförmig, die Trabekel sind feiner als rechts.',k:'An der Herzspitze wendet der Strom und zieht am glatten Septum entlang zur Aortenklappe.'},
+ {n:'Aortenklappe',l:'Valva aortae',p:'120 mmHg (Systole)',t:'Wieder drei Taschen. Hinter jeder liegt eine Ausbuchtung der Aortenwand, ein Sinus aortae. Aus zwei dieser Buchten entspringen die Herzkranzarterien. Sie versorgen den Herzmuskel selbst und füllen sich vor allem, während das Herz erschlafft.',k:'Suche die beiden kleinen Öffnungen der Koronararterien.'},
+ {n:'Aorta und Aortenbogen',l:'Aorta ascendens, Arcus aortae',p:'120/80 mmHg',t:'Die Hauptschlagader steigt auf und biegt im Bogen nach hinten links. Vom Bogen gehen drei große Arterien zu Kopf und Armen ab. Die elastische Wand dehnt sich mit jedem Schlag und gibt das Blut gleichmäßiger weiter. Das ist die Windkesselfunktion.',k:'Oben im Bogen: Truncus brachiocephalicus, linke Halsschlagader, linke Schlüsselbeinarterie.'},
+ {n:'Absteigende Aorta',l:'Aorta descendens',p:'120/80 mmHg',t:'Hinter dem Herzen zieht die Aorta an der Wirbelsäule entlang nach unten und verteilt das Blut an Rumpf, Organe und Beine. Im Modell ist dieser Weg stark verkürzt.',k:'Das Gefäß wird enger: Es geht ins Gewebe.'},
+ {n:'Körperkapillare',l:'Sauerstoffabgabe im Gewebe',p:'ca. 30 → 15 mmHg',t:'Im Gewebe gibst du deinen Sauerstoff an die Zellen ab, das Blut nimmt Kohlendioxid auf. Du wirst wieder dunkelrot. In Ruhe dauert ein kompletter Umlauf etwa eine Minute, und du wiederholst ihn rund 120 Tage lang.',k:'Gleich beginnt die Runde von vorn.'}
+];
+const NST=STATIONS.length;
+
+// ---------- Mathe ----------
+const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qaxis=(ax,an)=>{const s=Math.sin(an/2);return [ax[0]*s,ax[1]*s,ax[2]*s,Math.cos(an/2)];};
+const qnorm=q=>{const l=Math.sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3])||1;return [q[0]/l,q[1]/l,q[2]/l,q[3]/l];};
+const qrot=(q,v)=>{const u=[q[0],q[1],q[2]],t=mul(cross(u,v),2);return add(add(v,mul(t,q[3])),cross(u,t));};
+function qslerp(a,b,t){let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=[-b[0],-b[1],-b[2],-b[3]];d=-d;}
+  if(d>0.9995)return qnorm([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t]);
+  const th=Math.acos(d),s=Math.sin(th),wa=Math.sin((1-t)*th)/s,wb=Math.sin(t*th)/s;return [a[0]*wa+b[0]*wb,a[1]*wa+b[1]*wb,a[2]*wa+b[2]*wb,a[3]*wa+b[3]*wb];}
+function qFromBasis(r,u,b){const m00=r[0],m10=r[1],m20=r[2],m01=u[0],m11=u[1],m21=u[2],m02=b[0],m12=b[1],m22=b[2],tr=m00+m11+m22;let q;
+  if(tr>0){const s=Math.sqrt(tr+1)*2;q=[(m21-m12)/s,(m02-m20)/s,(m10-m01)/s,0.25*s];}
+  else if(m00>m11&&m00>m22){const s=Math.sqrt(1+m00-m11-m22)*2;q=[0.25*s,(m01+m10)/s,(m02+m20)/s,(m21-m12)/s];}
+  else if(m11>m22){const s=Math.sqrt(1+m11-m00-m22)*2;q=[(m01+m10)/s,0.25*s,(m12+m21)/s,(m02-m20)/s];}
+  else{const s=Math.sqrt(1+m22-m00-m11)*2;q=[(m02+m20)/s,(m12+m21)/s,0.25*s,(m10-m01)/s];}
+  return qnorm(q);}
+function persp(fovy,asp,n,f){const t=1/Math.tan(fovy/2),m=new Float32Array(16);m[0]=t/asp;m[5]=t;m[10]=(f+n)/(n-f);m[11]=-1;m[14]=2*f*n/(n-f);return m;}
+function viewM(r,u,b,p){return new Float32Array([r[0],u[0],b[0],0,r[1],u[1],b[1],0,r[2],u[2],b[2],0,-dot(r,p),-dot(u,p),-dot(b,p),1]);}
+function mul4(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+const ramp=(a,b,x)=>clamp((x-a)/(b-a),0,1),ss=(a,b,x)=>{const t=ramp(a,b,x);return t*t*(3-2*t);};
+const bump=(p,a,b)=>{const t=ramp(a,b,p),s=Math.sin(Math.PI*t);return s*s;};
+
+// ---------- Herzzyklus (Phase 0..1) ----------
+const avOpen=p=>p<0.5?1-ss(0.10,0.14,p):ss(0.50,0.56,p);
+const slOpen=p=>ss(0.15,0.19,p)*(1-ss(0.42,0.47,p));
+const cVent=p=>ss(0.12,0.28,p)*(1-ss(0.40,0.60,p));
+const cAtr=p=>ss(0.0,0.06,p)*(1-ss(0.06,0.15,p));
+const pArt=p=>p>0.16&&p<0.27?0.1+0.9*ss(0.16,0.27,p):Math.exp(-(((p-0.27)%1+1)%1)*2.6);
+const fDia=p=>0.15+4.0*bump(p,0.52,0.80)+2.6*bump(p>0.9?p-1:p,-0.02,0.12);
+const fSys=p=>0.2+5.0*bump(p,0.15,0.46);
+const g=(x,c,w)=>Math.exp(-((x-c)*(x-c))/(2*w*w));
+const ecg=p=>0.13*g(p,0.045,0.018)-0.1*g(p,0.118,0.006)+1.0*g(p,0.13,0.007)-0.2*g(p,0.143,0.007)+0.26*g(p,0.40,0.036);
+const PERIOD=1.15;
+
+// ---------- GL-Grundlagen ----------
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};return {p,loc:n=>(n in u)?u[n]:(u[n]=gl.getUniformLocation(p,n))};}
+const HEAD='#version 300 es\nprecision highp float;precision highp sampler3D;\n';
+const LIT=`
+uniform vec3 uCam,uLP,uFog;uniform float uFogD,uOxy;
+vec3 lit(vec3 P,vec3 N,vec3 alb,float ao,float gloss,vec3 emis){
+  vec3 Vv=uCam-P;float dist=length(Vv);vec3 V=Vv/max(dist,1e-4);
+  vec3 Lv=uLP-P;float dl=length(Lv);vec3 L=Lv/max(dl,1e-4);
+  float wrap=max((dot(N,L)+0.55)/1.55,0.);
+  float att=1./(1.+0.075*dl*dl);
+  vec3 lc=mix(vec3(1.,.83,.93),vec3(1.,.9,.8),uOxy)*1.4;
+  vec3 amb=mix(vec3(.085,.04,.105),vec3(.15,.045,.035),uOxy);
+  vec3 a=alb*alb;
+  vec3 col=a*(amb*(.35+.65*ao)+lc*wrap*wrap*att*(.25+.75*ao));
+  vec3 H=normalize(L+V);float ndh=max(dot(N,H),0.);
+  col+=gloss*(pow(ndh,90.)*.5+pow(ndh,16.)*.035)*att*ao*lc;
+  float fr=pow(1.-max(dot(N,V),0.),3.);
+  col+=a*vec3(1.,.22,.18)*fr*.4*att*ao;
+  col+=emis;
+  col=mix(col,uFog*uFog,1.-exp(-dist*uFogD));
+  return sqrt(max(col,0.));
+}`;
+const progWall=program(HEAD+`
+layout(location=0) in vec3 aPos;layout(location=1) in vec4 aNrm;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aAux;
+uniform mat4 uVP;uniform vec4 uPulse;
+out vec3 vP;out vec3 vN;out vec4 vC;out vec4 vA;
+void main(){
+  vec3 n=aNrm.xyz;float l=length(n);n=l>0.01?n/l:vec3(0.,1.,0.);
+  vec3 p=aPos+n*(aAux.x*uPulse.x*0.12+aAux.y*uPulse.y*0.16-aAux.z*uPulse.z*0.05)*uPulse.w;
+  vP=p;vN=n;vC=aCol;vA=aAux;gl_Position=uVP*vec4(p,1.);
+}`,HEAD+`
+in vec3 vP;in vec3 vN;in vec4 vC;in vec4 vA;out vec4 o;
+uniform sampler3D uNoise;`+LIT+`
+void main(){
+  vec3 N=normalize(vN);
+  vec4 n1=texture(uNoise,vP*0.21);
+  vec4 n2=texture(uNoise,vP*0.83+0.37);
+  float rough=0.25+0.75*clamp(vA.x+vA.y,0.,1.);
+  vec3 g=(n1.xyz*2.-1.)*0.5+(n2.xyz*2.-1.)*0.35;
+  N=normalize(N+(g-N*dot(g,N))*0.2*rough);
+  float lung=smoothstep(.6,.95,vA.w),body=smoothstep(.2,.45,vA.w)*(1.-lung);
+  vec3 alb=vC.rgb*(0.94+0.12*n1.a);
+  alb=mix(alb,alb*vec3(1.04,.88,.86),smoothstep(.45,.85,n2.a)*.3*rough);
+  alb*=1.-0.3*max(lung,body);
+  vec3 emis=lung*vec3(.07,.11,.17)*(.6+.8*n2.a)+body*vec3(.14,.06,.025)*(.6+.8*n2.a);
+  o=vec4(lit(vP,N,alb,vC.a,0.55+0.45*(1.-rough),emis),1.);
+}`);
+const FLUT=`float fl=sin(uTime*7.+uv.x*4.+uv.z*2.1)*0.03*uv.y*uv.y*(1.-uClose);`;
+const progLeaf=program(HEAD+`
+layout(location=0) in vec3 aO;layout(location=1) in vec3 aC;layout(location=2) in vec3 aNO;layout(location=3) in vec3 aNC;layout(location=4) in vec3 aUV;
+uniform mat4 uVP;uniform float uClose,uTime;uniform vec3 uAxis,uC;
+out vec3 vP;out vec3 vN;out vec3 vUV;
+void main(){
+  vec3 uv=aUV;`+FLUT+`
+  vec3 p=mix(aO,aC,uClose);vec3 rel=p-uC;p+=normalize(rel-uAxis*dot(rel,uAxis)+1e-5)*fl;
+  vP=p;vN=mix(aNO,aNC,uClose);vUV=aUV;gl_Position=uVP*vec4(p,1.);
+}`,HEAD+`
+in vec3 vP;in vec3 vN;in vec3 vUV;out vec4 o;
+uniform sampler3D uNoise;`+LIT+`
+void main(){
+  vec3 N=normalize(vN);if(dot(N,uCam-vP)<0.)N=-N;
+  vec4 n=texture(uNoise,vP*0.9);
+  float fib=.5+.5*sin(vUV.x*46.+n.a*5.);
+  vec3 alb=vec3(.86,.74,.70)*(.86+.14*n.a)*(.93+.07*fib);
+  alb=mix(alb,vec3(.93,.84,.8),smoothstep(.82,1.,vUV.y)*.6);
+  float ao=.55+.45*smoothstep(0.,.35,vUV.y);
+  o=vec4(lit(vP,N,alb,ao,.6,vec3(.07,.008,.008)*(1.-vUV.y*.5)),1.);
+}`);
+const progChord=program(HEAD+`
+layout(location=0) in vec3 aA;layout(location=1) in vec3 aB0;layout(location=2) in vec3 aB1;layout(location=3) in vec3 aUV;layout(location=4) in vec2 aV;
+uniform mat4 uVP;uniform float uClose,uTime;uniform vec3 uAxis,uC,uCamV;
+out vec3 vP;out float vS;
+void main(){
+  vec3 uv=aUV;`+FLUT+`
+  vec3 B=mix(aB0,aB1,uClose);vec3 rel=B-uC;B+=normalize(rel-uAxis*dot(rel,uAxis)+1e-5)*fl;
+  vec3 d=B-aA;float L=length(d);
+  vec3 p=mix(aA,B,aV.x)+uAxis*sin(3.14159*aV.x)*0.13*L*(1.-uClose);
+  vec3 side=normalize(cross(d,p-uCamV)+1e-6);
+  p+=side*aV.y*mix(0.03,0.012,aV.x);
+  vP=p;vS=aV.y;gl_Position=uVP*vec4(p,1.);
+}`,HEAD+`
+in vec3 vP;in float vS;out vec4 o;`+LIT+`
+void main(){
+  vec3 V=normalize(uCam-vP);
+  vec3 c=lit(vP,V,vec3(.96,.88,.8),1.,.3,vec3(0.));
+  o=vec4(c*(.5+.5*sqrt(max(1.-vS*vS,0.))),1.);
+}`);
+const progRbc=program(HEAD+`
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNrm;
+layout(location=2) in vec3 iX;layout(location=3) in vec3 iY;layout(location=4) in vec3 iZ;layout(location=5) in vec4 iP;
+uniform mat4 uVP;
+out vec3 vP;out vec3 vN;out float vOx;out float vR;
+void main(){
+  vec3 p=iP.xyz+iX*aPos.x+iY*aPos.y+iZ*aPos.z;
+  vN=iX*aNrm.x+iY*aNrm.y+iZ*aNrm.z;vP=p;vOx=iP.w;vR=length(aPos.xy);
+  gl_Position=uVP*vec4(p,1.);
+}`,HEAD+`
+in vec3 vP;in vec3 vN;in float vOx;in float vR;out vec4 o;`+LIT+`
+void main(){
+  vec3 N=normalize(vN+1e-6);
+  vec3 alb=mix(vec3(.52,.05,.14),vec3(.95,.14,.08),vOx)*mix(1.16,.9,smoothstep(0.,.75,vR));
+  o=vec4(lit(vP,N,alb,1.,.55,vec3(0.)),1.);
+}`);
+const progPts=program(HEAD+`
+layout(location=0) in vec3 aPos;layout(location=1) in vec4 aCol;layout(location=2) in float aSize;
+uniform mat4 uVP;uniform float uPx;
+out vec4 vC;
+void main(){gl_Position=uVP*vec4(aPos,1.);gl_PointSize=clamp(aSize*uPx/max(gl_Position.w,0.05),1.,22.);vC=aCol;vC.a*=smoothstep(0.15,0.5,gl_Position.w);}`,HEAD+`
+in vec4 vC;out vec4 o;
+void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.12,d)*vC.a;o=vec4(vC.rgb*a,a);}`);
+
+// 3D-Rauschtextur (kachelbar): rgb = Gradient, a = Wert
+(function(){
+  const N=48,v=new Float32Array(N*N*N);
+  const lat=(P,seed)=>{const r=M.rng(seed),a=new Float32Array(P*P*P);for(let i=0;i<a.length;i++)a[i]=r();return a;};
+  const oct=[[6,lat(6,11),0.5],[12,lat(12,23),0.3],[24,lat(24,5),0.2]];
+  const samp=(P,L,x,y,z)=>{x*=P;y*=P;z*=P;const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z);let xf=x-xi,yf=y-yi,zf=z-zi;xf=xf*xf*(3-2*xf);yf=yf*yf*(3-2*yf);zf=zf*zf*(3-2*zf);
+    const X0=xi%P,X1=(xi+1)%P,Y0=(yi%P)*P,Y1=((yi+1)%P)*P,Z0=(zi%P)*P*P,Z1=((zi+1)%P)*P*P;
+    const a=L[X0+Y0+Z0],b=L[X1+Y0+Z0],c=L[X0+Y1+Z0],d=L[X1+Y1+Z0],e=L[X0+Y0+Z1],f=L[X1+Y0+Z1],g2=L[X0+Y1+Z1],h=L[X1+Y1+Z1];
+    const ab=a+(b-a)*xf,cd=c+(d-c)*xf,ef=e+(f-e)*xf,gh=g2+(h-g2)*xf,p=ab+(cd-ab)*yf,q=ef+(gh-ef)*yf;return p+(q-p)*zf;};
+  for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){let s=0;for(const [P,L,w] of oct)s+=w*samp(P,L,(x+.5)/N,(y+.5)/N,(z+.5)/N);v[x+N*(y+N*z)]=s;}
+  const data=new Uint8Array(N*N*N*4),at=(x,y,z)=>v[((x+N)%N)+N*(((y+N)%N)+N*((z+N)%N))];
+  for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){const o=(x+N*(y+N*z))*4;
+    const gx=(at(x+1,y,z)-at(x-1,y,z))*9,gy=(at(x,y+1,z)-at(x,y-1,z))*9,gz=(at(x,y,z+1)-at(x,y,z-1))*9;
+    data[o]=clamp(gx*.5+.5,0,1)*255;data[o+1]=clamp(gy*.5+.5,0,1)*255;data[o+2]=clamp(gz*.5+.5,0,1)*255;data[o+3]=clamp((at(x,y,z)-.2)/.6,0,1)*255;}
+  const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,t);
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,N,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.generateMipmap(gl.TEXTURE_3D);
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  for(const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,w,gl.REPEAT);
+})();
+
+// ---------- Zustand ----------
+const st={ready:false,live:false,play:false,speed:1,mode:'rail',s:6,sNear:6,yaw:0,pitch:0,q:[0,0,0,1],pos:[0,0,0],lastInput:-10,phase:0.6,time:0,
+  labels:true,sound:true,station:-1,blend:null,scale:1,ox:0,manual:0};
+let path,info,valves,wall,rbc,gas,labels=[],P,T,Nn,B,R,N,ds,L,flowBase,wDia,wSys,oxArr,stIdx,gates;
+const stick={x:0,y:0};const keys={};
+
+// ---------- Aufbau ----------
+const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
+function progress(f,msg){$('fill').style.width=Math.round(f*100)+'%';if(msg)$('lmsg').textContent=msg;}
+async function build(){
+  const cell=coarse?0.105:0.09,expect=coarse?130000:178000;
+  const gen=HeartMesher.meshGen(M,cell);let r,t0=performance.now();
+  for(;;){r=gen.next();if(r.done)break;
+    if(performance.now()-t0>30){const v=r.value;progress(v.stage===0?0.55*Math.min(v.n/expect,1):v.stage===1?0.56:0.56+0.34*v.n/v.total,v.stage===2?'Wände werden eingefärbt …':'Herz wird aufgebaut …');await nextFrame();t0=performance.now();}}
+  const mesh=r.value;progress(0.92,'Klappen und Blutweg werden gelegt …');await nextFrame();
+  path=M.buildPath();info=M.buildInfo(path);await nextFrame();
+  valves=M.buildValves();progress(0.98);await nextFrame();
+  ({P,T,B,R,N,ds,L}=path);Nn=path.Nrm;
+  // Wand
+  wall={vao:gl.createVertexArray(),n:mesh.index.length};gl.bindVertexArray(wall.vao);
+  const ab=(data,loc,size,type,nrm)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,nrm,0,0);return b;};
+  ab(mesh.position,0,3,gl.FLOAT,false);ab(mesh.normal,1,4,gl.BYTE,true);ab(mesh.color,2,4,gl.UNSIGNED_BYTE,true);ab(mesh.aux,3,4,gl.UNSIGNED_BYTE,true);
+  let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.index,gl.STATIC_DRAW);
+  // Klappen + Sehnenfäden
+  for(const k in valves){const v=valves[k];v.vao=gl.createVertexArray();gl.bindVertexArray(v.vao);
+    ab(v.open,0,3,gl.FLOAT,false);ab(v.closed,1,3,gl.FLOAT,false);ab(v.nO,2,3,gl.FLOAT,false);ab(v.nC,3,3,gl.FLOAT,false);ab(v.uv,4,3,gl.FLOAT,false);
+    ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,v.idx,gl.STATIC_DRAW);
+    v.open01=1;v.s=info.mark[k];
+    v.focus=mad(v.c,v.n,v.kind==='av'?0.45:0.5);
+    const nc=v.chords.length/12;
+    if(nc){const SEG=8,vd=new Float32Array(nc*(SEG+1)*2*14),id=new Uint16Array(nc*SEG*6);let o=0,q=0;
+      for(let c=0;c<nc;c++){const C=v.chords.subarray(c*12,c*12+12),base=c*(SEG+1)*2;
+        for(let i=0;i<=SEG;i++)for(const sd of [-1,1]){vd.set(C,o);vd[o+12]=i/SEG;vd[o+13]=sd;o+=14;}
+        for(let i=0;i<SEG;i++){const a=base+i*2;id[q++]=a;id[q++]=a+1;id[q++]=a+2;id[q++]=a+1;id[q++]=a+3;id[q++]=a+2;}}
+      v.cvao=gl.createVertexArray();gl.bindVertexArray(v.cvao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vd,gl.STATIC_DRAW);
+      [[0,3,0],[1,3,3],[2,3,6],[3,3,9],[4,2,12]].forEach(([loc,sz,off])=>{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,56,off*4);});
+      ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,id,gl.STATIC_DRAW);v.cn=id.length;}
+  }
+  gates=['tv','pv','mv','av'].map(k=>({s:valves[k].s,v:valves[k]}));
+  buildFlow();buildRbc();buildGas();buildLabels();buildUi();
+  gl.bindVertexArray(null);
+  st.ready=true;progress(1,'Bereit.');$('go').disabled=false;
+}
+
+// Strömung, Sauerstoff und Station je Wegpunkt
+function buildFlow(){
+  const sv=info.sv,mk=info.mark;
+  const base=[1.5,0.75,0.9,0.85,1.0,1.7,0.6,1.5,0.75,0.9,0.85,1.0,2.0,2.4,0.65];
+  flowBase=new Float32Array(N);wDia=new Float32Array(N);wSys=new Float32Array(N);oxArr=new Float32Array(N);stIdx=new Uint8Array(N);
+  for(let i=0;i<N;i++){const s=i*ds;let k=0;while(k<NST-1&&s>=sv[k+1])k++;stIdx[i]=k;flowBase[i]=base[k];
+    wDia[i]=k===1||k===8?0.5:(k===2||k===9||(k===3&&s<mk.rvApex)||(k===10&&s<mk.lvApex))?1:0;
+    wSys[i]=((k===3&&s>=mk.rvApex)||(k===10&&s>=mk.lvApex)||k===4||k===11)?1:(k===5||k===12)?0.8:k===13?0.6:0;
+    oxArr[i]=s<mk.lungC0?0:s<mk.lungC1?ss(mk.lungC0,mk.lungC1,s):s<mk.bodyC0?1:1-ss(mk.bodyC0,mk.bodyC1,s);}
+  const smooth=(a)=>{for(let pass=0;pass<3;pass++){const b=new Float32Array(N);let sum=0;const w=14;for(let i=-w;i<=w;i++)sum+=a[(i+N)%N];
+    for(let i=0;i<N;i++){b[i]=sum/(2*w+1);sum+=a[(i+w+1)%N]-a[(i-w+N)%N];}a.set(b);}};
+  smooth(flowBase);smooth(wDia);smooth(wSys);
+}
+const idxOf=s=>((Math.floor(s/ds)%N)+N)%N;
+function flowAt(i,ph){const d=wDia[i],sy=wSys[i];return flowBase[i]*(1-d-sy+d*fDia(ph)+sy*fSys(ph));}
+function pathPos(s){const f=(((s%L)+L)%L)/ds,i=Math.floor(f)%N,j=(i+1)%N,t=f-Math.floor(f);
+  return [P[i*3]+(P[j*3]-P[i*3])*t,P[i*3+1]+(P[j*3+1]-P[i*3+1])*t,P[i*3+2]+(P[j*3+2]-P[i*3+2])*t];}
+const fq=i=>qFromBasis([B[i*3],B[i*3+1],B[i*3+2]],[Nn[i*3],Nn[i*3+1],Nn[i*3+2]],[-T[i*3],-T[i*3+1],-T[i*3+2]]);
+function frameQ(s){const f=(((s%L)+L)%L)/ds,i=Math.floor(f)%N;return qslerp(fq(i),fq((i+1)%N),f-Math.floor(f));}
+
+// Erythrozyten: bikonkave Scheiben, als Instanzen
+function buildRbc(){
+  const NR=7,NS=coarse?18:22,pos=[],nrm=[],idx=[];
+  const prof=r=>0.5*Math.sqrt(Math.max(1-r*r,0))*(0.207+2.003*r*r-1.123*r*r*r*r);
+  for(const sg of [1,-1]){const base=pos.length/3;
+    for(let i=0;i<=NR;i++){const r=Math.sin(Math.PI/2*i/NR),r0=Math.max(r-1e-3,0),r1=Math.min(r+1e-3,1),dz=(prof(r1)-prof(r0))/(r1-r0);
+      for(let j=0;j<NS;j++){const a=j/NS*TAU,c=Math.cos(a),s=Math.sin(a);pos.push(r*c,r*s,prof(r)*sg);const n=i===NR?[c,s,0]:norm([-dz*c,-dz*s,1]);nrm.push(n[0],n[1],n[2]*sg);}}
+    for(let i=0;i<NR;i++)for(let j=0;j<NS;j++){const a=base+i*NS+j,b=base+i*NS+(j+1)%NS,c=a+NS,d=b+NS;if(sg>0)idx.push(a,c,b,b,c,d);else idx.push(a,b,c,b,d,c);}}
+  const n=coarse?170:240,rnd=M.rng(77);
+  rbc={n,vao:gl.createVertexArray(),ni:idx.length,s:new Float32Array(n),ox:new Float32Array(n),oy:new Float32Array(n),f:new Float32Array(n).fill(1),
+    u:new Float32Array(n*3),v:new Float32Array(n*3),w:new Float32Array(n),ph:new Float32Array(n),sz:new Float32Array(n),data:new Float32Array(n*13),buf:gl.createBuffer(),win:30};
+  for(let i=0;i<n;i++){rbc.s[i]=st.s-8+rbc.win*(i+0.5)/n+(rnd()-0.5)*0.06;const r=Math.sqrt(0.14+0.86*rnd()),a=rnd()*TAU;rbc.ox[i]=r*Math.cos(a);rbc.oy[i]=r*Math.sin(a);
+    const u=norm([rnd()-0.5,rnd()-0.5,rnd()-0.5]),v=norm(cross(u,[rnd()-0.5,rnd()-0.5,rnd()-0.5]));rbc.u.set(u,i*3);rbc.v.set(v,i*3);
+    rbc.w[i]=(rnd()-0.5)*2.4;rbc.ph[i]=rnd()*TAU;rbc.sz[i]=0.17*(0.9+rnd()*0.2);}
+  gl.bindVertexArray(rbc.vao);
+  let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nrm),gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,rbc.buf);gl.bufferData(gl.ARRAY_BUFFER,rbc.data,gl.DYNAMIC_DRAW);
+  [[2,3,0],[3,3,3],[4,3,6],[5,4,9]].forEach(([loc,sz,off])=>{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,52,off*4);gl.vertexAttribDivisor(loc,1);});
+  b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+}
+function updateRbc(dt,camS){
+  const D=rbc.data,ph=st.phase;
+  for(let i=0;i<rbc.n;i++){
+    let s=rbc.s[i];let k=idxOf(s);s+=flowAt(k,ph)*dt;
+    let rel=s-camS;rel-=Math.round(rel/L)*L;if(rel<-8)s+=rbc.win;else if(rel>22)s-=rbc.win;
+    rbc.s[i]=s;k=idxOf(s);
+    const k3=k*3,Rk=R[k],narrow=1-sstep(0.38,0.62,Rk);
+    const sp=(Math.max(Math.min(Rk*1.8,2.6)-0.2,0)*(1-narrow)+Math.max(Rk-0.25,0)*narrow)*rbc.f[i],ox=rbc.ox[i]*sp,oy=rbc.oy[i]*sp;
+    const px=P[k3]+Nn[k3]*ox+B[k3]*oy,py=P[k3+1]+Nn[k3+1]*ox+B[k3+1]*oy,pz=P[k3+2]+Nn[k3+2]*ox+B[k3+2]*oy;
+    let vis=1;
+    if(sp>0.05){const d=M.sdf(px,py,pz);if(d>-0.24)rbc.f[i]=Math.max(0.3,rbc.f[i]*0.9);else if(rbc.f[i]<1)rbc.f[i]=Math.min(1,rbc.f[i]*1.01);vis=sstep(-0.1,-0.2,d);}
+    if(narrow>0&&i%5!==0)vis*=1-narrow;
+    const cd=Math.hypot(px-st.pos[0],py-st.pos[1],pz-st.pos[2]);vis*=sstep(0.55-0.25*narrow,1.05-0.5*narrow,cd);
+    const a=st.time*rbc.w[i]+rbc.ph[i],ca=Math.cos(a),sa=Math.sin(a),i3=i*3;
+    let nx=rbc.u[i3]*ca+rbc.v[i3]*sa,ny=rbc.u[i3+1]*ca+rbc.v[i3+1]*sa,nz=rbc.u[i3+2]*ca+rbc.v[i3+2]*sa;
+    if(narrow>0){const m=narrow*0.92;nx+=(T[k3]-nx)*m;ny+=(T[k3+1]-ny)*m;nz+=(T[k3+2]-nz)*m;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;}
+    let xx,xy,xz;if(Math.abs(ny)<0.9){xx=nz;xy=0;xz=-nx;}else{xx=0;xy=-nz;xz=ny;}
+    const xl=Math.hypot(xx,xy,xz)||1;xx/=xl;xy/=xl;xz/=xl;
+    const yx=ny*xz-nz*xy,yy=nz*xx-nx*xz,yz=nx*xy-ny*xx,r=rbc.sz[i]*vis,o=i*13;
+    D[o]=xx*r;D[o+1]=xy*r;D[o+2]=xz*r;D[o+3]=yx*r;D[o+4]=yy*r;D[o+5]=yz*r;D[o+6]=nx*r;D[o+7]=ny*r;D[o+8]=nz*r;D[o+9]=px;D[o+10]=py;D[o+11]=pz;D[o+12]=oxArr[k];
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,rbc.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,D);
+}
+
+// Gasteilchen in den Kapillaren
+function buildGas(){
+  const n=110,rnd=M.rng(9),mk=info.mark;
+  gas={n:n*2,vao:gl.createVertexArray(),buf:gl.createBuffer(),data:new Float32Array(n*2*8),p:[]};
+  for(const [a,b,lung] of [[mk.lungC0-0.8,mk.lungC1+0.6,1],[mk.bodyC0-0.6,mk.bodyC1+0.6,0]])
+    for(let i=0;i<n;i++)gas.p.push({s:a+(b-a)*rnd(),th:rnd()*TAU,seed:rnd(),o2:i%5<3,lung,mid:(a+b)/2});
+  gl.bindVertexArray(gas.vao);gl.bindBuffer(gl.ARRAY_BUFFER,gas.buf);gl.bufferData(gl.ARRAY_BUFFER,gas.data,gl.DYNAMIC_DRAW);
+  [[0,3,0],[1,4,3],[2,1,7]].forEach(([loc,sz,off])=>{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sz,gl.FLOAT,false,32,off*4);});
+}
+function updateGas(camS){
+  const D=gas.data;let any=false;
+  gas.p.forEach((g,i)=>{const o=i*8;let rel=g.mid-camS;rel-=Math.round(rel/L)*L;
+    if(Math.abs(rel)>14){D[o+6]=0;return;}any=true;
+    const c=(st.time*0.45+g.seed)%1,inward=g.o2===!!g.lung,rr=inward?1.0-0.9*c:0.1+0.95*c;
+    const k=idxOf(g.s+c*0.5),k3=k*3,r=rr*R[k],cx=Math.cos(g.th)*r,sx=Math.sin(g.th)*r;
+    D[o]=P[k3]+Nn[k3]*cx+B[k3]*sx;D[o+1]=P[k3+1]+Nn[k3+1]*cx+B[k3+1]*sx;D[o+2]=P[k3+2]+Nn[k3+2]*cx+B[k3+2]*sx;
+    if(g.o2){D[o+3]=0.55;D[o+4]=0.9;D[o+5]=1.0;}else{D[o+3]=1.0;D[o+4]=0.82;D[o+5]=0.35;}
+    D[o+6]=Math.sin(Math.PI*c)*0.55;D[o+7]=g.o2?0.03:0.025;});
+  gas.any=any;if(any){gl.bindBuffer(gl.ARRAY_BUFFER,gas.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,D);}
+}
+
+// Beschriftungen
+function buildLabels(){
+  const host=$('labels');
+  labels=info.labels.map(l=>{const el=document.createElement('div');el.className='lab';el.innerHTML='<i></i><span></span>';el.lastChild.textContent=l.t;host.appendChild(el);return {p:l.p,r:l.r,el,vis:false,on:false};});
+}
+let labTick=0,hudBot=200;
+function los(a,b){const d=sub(b,a),n=Math.max(4,Math.ceil(len(d)/0.3));for(let i=1;i<n;i++){const q=mad(a,d,i/n);if(M.sdf(q[0],q[1],q[2])>0.03)return false;}return true;}
+function updateLabels(vp,w,h){
+  if((labTick&63)===0)hudBot=$('hud').getBoundingClientRect().bottom+6;
+  const cand=[],bot=h-(document.body.classList.contains('free')?150:230);
+  for(let i=0;i<labels.length;i++){const l=labels[i],p=l.p,dx=p[0]-st.pos[0],dy=p[1]-st.pos[1],dz=p[2]-st.pos[2],d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    let ok=st.labels&&st.live&&d<l.r&&d>0.5;
+    if(ok){const cw=vp[3]*p[0]+vp[7]*p[1]+vp[11]*p[2]+vp[15];if(cw<0.2)ok=false;else{
+      l.x=(0.5+0.5*(vp[0]*p[0]+vp[4]*p[1]+vp[8]*p[2]+vp[12])/cw)*w;l.y=(0.5-0.5*(vp[1]*p[0]+vp[5]*p[1]+vp[9]*p[2]+vp[13])/cw)*h;
+      if(l.x<8||l.x>w-40||l.y<(l.x<w-70?hudBot:232)||l.y>bot)ok=false;}}
+    if(ok&&(i%6===labTick%6||!l.checked)){l.vis=los(st.pos,p);l.checked=true;}
+    if(!ok)l.checked=false;
+    l.d=d;if(ok&&l.vis)cand.push(l);else if(l.on){l.on=false;l.el.classList.remove('on');}
+  }
+  labTick++;cand.sort((a,b)=>a.d-b.d);const kept=[];
+  for(const l of cand){let free=kept.length<6;const left=l.x>w*0.6,bw=l.el.lastChild.textContent.length*7.3+34;l.x0=left?l.x-bw:l.x-6;l.x1=left?l.x+6:l.x+bw;
+    for(const k of kept)if(Math.abs(k.y-l.y)<25&&l.x0<k.x1+6&&l.x1>k.x0-6)free=false;
+    if(free){kept.push(l);l.el.style.transform=`translate(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px) translate(${left?'calc(-100% + 7px)':'0'},-50%)`;l.el.style.flexDirection=left?'row-reverse':'row';
+      if(!l.on){l.on=true;l.el.classList.add('on');}}
+    else if(l.on){l.on=false;l.el.classList.remove('on');}}
+}
+
+// ---------- Ton ----------
+let ac=null,master=null;
+function audioOn(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=0.5;master.connect(ac.destination);}if(ac.state==='suspended')ac.resume();}catch(e){ac=null;}}
+function thump(f,dur,gain){if(!ac||!st.sound||ac.state!=='running')return;const t=ac.currentTime;
+  for(const [m,gm] of [[1,1],[2,0.4],[3.1,0.12]]){const o=ac.createOscillator(),gn=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f*m*1.5,t);o.frequency.exponentialRampToValueAtTime(f*m,t+dur*0.5);
+    gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(gain*gm,t+0.014);gn.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(gn);gn.connect(master);o.start(t);o.stop(t+dur+0.03);}}
+
+// ---------- Bedienung ----------
+function setStation(k){
+  st.station=k;const S=STATIONS[k];$('kick').textContent=`Station ${String(k+1).padStart(2,'0')} / ${NST}`;$('name').textContent=S.n;$('latin').textContent=S.l;$('press').textContent='Druck '+S.p;
+  $('txt').textContent=S.t;$('look').textContent=S.k;
+  [...$('strip').children].forEach((b,i)=>{b.className=i<k?'done':i===k?'now':'';});
+  [...$('mList').children].forEach((li,i)=>li.firstChild.setAttribute('aria-current',i===k?'true':'false'));
+}
+function fadeJump(fn){const f=$('fade');f.classList.add('on');setTimeout(()=>{fn();requestAnimationFrame(()=>f.classList.remove('on'));},reduced?0:210);}
+function jumpTo(k){k=((k%NST)+NST)%NST;fadeJump(()=>{setMode('rail',true);st.s=info.sv[k]+0.02;st.yaw=st.pitch=0;st.blend=null;});}
+function setPlay(p){st.play=p;$('icPlay').innerHTML=p?'<path d="M7 4h4v16H7zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>';}
+function hint(t){const h=$('hint');h.textContent=t;h.classList.add('on');clearTimeout(hint.t);hint.t=setTimeout(()=>h.classList.remove('on'),3800);}
+function setMode(m,quiet){
+  if(m===st.mode)return;
+  if(m==='free'){st.mode='free';st.sNear=st.s;document.body.classList.add('free');if(!quiet)hint(coarse?'Knüppel: schwimmen · Ziehen: umsehen':'W A S D: schwimmen · Ziehen: umsehen');}
+  else{st.mode='rail';document.body.classList.remove('free');st.blend={q:st.q.slice(),p:st.pos.slice(),t:0};st.s=st.sNear;
+    const i=idxOf(st.s),f=qrot(st.q,[0,0,-1]),fx=f[0]*B[i*3]+f[1]*B[i*3+1]+f[2]*B[i*3+2],fy=f[0]*Nn[i*3]+f[1]*Nn[i*3+1]+f[2]*Nn[i*3+2],fz=-(f[0]*T[i*3]+f[1]*T[i*3+1]+f[2]*T[i*3+2]);
+    st.pitch=Math.asin(clamp(fy,-1,1));st.yaw=Math.atan2(-fx,-fz);}
+  $('mRail').setAttribute('aria-pressed',st.mode==='rail');$('mFree').setAttribute('aria-pressed',st.mode==='free');
+}
+function buildUi(){
+  const strip=$('strip'),list=$('mList');
+  STATIONS.forEach((S,i)=>{const b=document.createElement('button');b.setAttribute('aria-label',`Station ${i+1}: ${S.n}`);b.innerHTML='<span></span>';b.onclick=()=>jumpTo(i);strip.appendChild(b);
+    const li=document.createElement('li');li.innerHTML='<button><span class="no"></span><span class="nm"></span><span class="lt"></span></button>';const bt=li.firstChild;bt.children[0].textContent=String(i+1).padStart(2,'0');bt.children[1].textContent=S.n;bt.children[2].textContent=S.l;
+    bt.onclick=()=>{$('menu').classList.remove('on');jumpTo(i);};list.appendChild(li);});
+  $('prev').onclick=()=>{const k=st.station,into=st.s-info.sv[k];jumpTo(into>2.5?k:k-1);};
+  $('next').onclick=()=>jumpTo(st.station+1);
+  $('play').onclick=()=>{if(st.mode==='free')setMode('rail');setPlay(!st.play);};
+  $('speed').onclick=()=>{st.speed=st.speed===1?2:st.speed===2?0.5:1;$('speed').textContent=(st.speed===0.5?'½':st.speed)+'×';};
+  $('mRail').onclick=()=>setMode('rail');$('mFree').onclick=()=>{setMode('free');setPlay(false);};
+  $('bMenu').onclick=()=>$('menu').classList.add('on');$('mClose').onclick=()=>$('menu').classList.remove('on');
+  $('bLab').onclick=()=>{st.labels=!st.labels;$('bLab').setAttribute('aria-pressed',st.labels);};
+  $('bSnd').onclick=()=>{st.sound=!st.sound;$('bSnd').setAttribute('aria-pressed',st.sound);if(st.sound)audioOn();};
+  $('more').onclick=()=>{const c=$('card'),open=c.classList.toggle('small');$('more').textContent=open?'Mehr lesen':'Weniger';$('more').setAttribute('aria-expanded',!open);};
+  $('go').onclick=()=>{audioOn();document.body.classList.add('live');st.live=true;setPlay(true);st.lastInput=st.time;};
+  // Umsehen
+  let drag=null,lastTap=0;
+  canvas.addEventListener('pointerdown',e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);look(dx*0.0052,dy*0.0052);});
+  const up=e=>{if(!drag||e.pointerId!==drag.id)return;if(drag.moved<6){const now=performance.now();if(now-lastTap<320){st.recenter=true;}lastTap=now;}drag=null;};
+  canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+  canvas.addEventListener('wheel',e=>{if(st.mode==='rail'&&st.live){st.s=((st.s-e.deltaY*0.004)%L+L)%L;st.lastInput=st.time;}e.preventDefault();},{passive:false});
+  // Steuerknüppel
+  const sk=$('stick'),knob=sk.firstElementChild;let sid=null;
+  const sm=e=>{const r=sk.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}stick.x=x;stick.y=-y;knob.style.transform=`translate(${x*34}px,${y*34}px)`;};
+  sk.addEventListener('pointerdown',e=>{sid=e.pointerId;sk.setPointerCapture(sid);sm(e);});
+  sk.addEventListener('pointermove',e=>{if(e.pointerId===sid)sm(e);});
+  const se=e=>{if(e.pointerId!==sid)return;sid=null;stick.x=stick.y=0;knob.style.transform='';};
+  sk.addEventListener('pointerup',se);sk.addEventListener('pointercancel',se);
+  addEventListener('keydown',e=>{if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;keys[e.code]=true;if(e.code==='Space'&&st.live){setPlay(!st.play);e.preventDefault();}if(e.code==='Escape')$('menu').classList.remove('on');});
+  addEventListener('keyup',e=>{keys[e.code]=false;});
+  addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+  setStation(stIdx[idxOf(st.s)]);
+}
+function look(dx,dy){
+  st.lastInput=st.time;
+  if(st.mode==='rail'){st.yaw+=dx;st.pitch=clamp(st.pitch+dy,-1.45,1.45);}
+  else st.q=qnorm(qmul(qmul(st.q,qaxis([0,1,0],dx)),qaxis([1,0,0],dy)));
+}
+function collide(p){for(let k=0;k<4;k++){const d=M.sdf(p[0],p[1],p[2]);if(d<=-0.3)break;const gr=M.grad(p[0],p[1],p[2],0.03);p=mad(p,gr,-(d+0.3));}return p;}
+
+// ---------- Bild ----------
+let last=0,fAvg=16,fCount=0;
+function resize(){const dpr=Math.min(window.devicePixelRatio||1,2)*st.scale,w=Math.max(2,Math.round(canvas.clientWidth*dpr)),h=Math.max(2,Math.round(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}}
+function frame(now){
+  requestAnimationFrame(frame);
+  const raw=now-last;last=now;const dt=Math.min(raw/1000,0.05);
+  if(!st.ready)return;
+  if(raw<200){fAvg+=(raw-fAvg)*0.05;if(++fCount>90){fCount=0;if(fAvg>24&&st.scale>0.55)st.scale*=0.85;else if(fAvg<13&&st.scale<1)st.scale=Math.min(1,st.scale*1.1);}}
+  st.time+=dt;
+  const p0=st.phase;st.phase=(st.phase+dt/PERIOD)%1;const ph=st.phase;
+  if(st.live){if(p0<0.12&&ph>=0.12)thump(58,0.17,0.9);if(p0<0.46&&ph>=0.46)thump(80,0.11,0.6);}
+  // Tastatur
+  const kl=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0),ku=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);if(kl||ku)look(kl*1.6*dt,ku*1.3*dt);
+  const fwd=(keys.KeyW?1:0)-(keys.KeyS?1:0)+stick.y,strafe=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x;
+  // Kamera
+  let camS;
+  if(st.mode==='rail'){
+    const i=idxOf(st.s);let v=0;
+    if(st.play&&st.live){const f=flowAt(i,ph);v=(reduced?flowBase[i]:flowBase[i]+(f-flowBase[i])*0.45)*st.speed;
+      for(const gt of gates){let d=gt.s-st.s;d-=Math.round(d/L)*L;if(d>-0.9&&d<2.3){const op=gt.v.kind==='av'?avOpen(ph):slOpen(ph);if(op<0.5&&d>1.4)v*=ramp(1.4,2.2,d);else v=Math.max(v,1.5*st.speed);}}}
+    if(fwd&&st.live){v+=fwd*2.4;st.lastInput=st.time;}
+    st.s=(((st.s+v*dt)%L)+L)%L;
+    if(st.recenter||(st.play&&st.time-st.lastInput>2.6)){const k=1-Math.exp(-dt*(st.recenter?9:1.1));st.yaw-=st.yaw*k;st.pitch-=st.pitch*k;if(Math.abs(st.yaw)+Math.abs(st.pitch)<0.01)st.recenter=false;}
+    if(st.yaw>Math.PI)st.yaw-=TAU;if(st.yaw<-Math.PI)st.yaw+=TAU;
+    let q=qmul(qmul(frameQ(st.s),qaxis([0,1,0],st.yaw)),qaxis([1,0,0],st.pitch)),p=pathPos(st.s);
+    if(st.blend){st.blend.t+=dt/0.9;const e=ss(0,1,st.blend.t);q=qslerp(st.blend.q,q,e);p=lerp(st.blend.p,p,e);if(st.blend.t>=1)st.blend=null;}
+    st.q=q;st.pos=p;camS=st.s;
+  }else{
+    if(st.recenter){st.recenter=false;}
+    if(fwd||strafe){const f=qrot(st.q,[0,0,-1]),r=qrot(st.q,[1,0,0]);st.pos=collide(add(st.pos,add(mul(f,fwd*2.2*dt),mul(r,strafe*1.6*dt))));}
+    else st.pos=collide(st.pos);
+    let best=1e9,bi=0;const i0=Math.round(st.sNear/ds);
+    for(let k=-45;k<=45;k++){const i=(((i0+k)%N)+N)%N,dx=P[i*3]-st.pos[0],dy=P[i*3+1]-st.pos[1],dz=P[i*3+2]-st.pos[2],d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;bi=i0+k;}}
+    st.sNear=(((bi*ds)%L)+L)%L;camS=st.sNear;
+  }
+  const ci=idxOf(camS);
+  st.ox+=(oxArr[ci]-st.ox)*Math.min(1,dt*3);
+  // Klappen: Zyklus, aber nie zu, wenn du gerade hindurchtreibst
+  for(const k in valves){const v=valves[k],cyc=v.kind==='av'?avOpen(ph):slOpen(ph),dc=Math.hypot(st.pos[0]-v.focus[0],st.pos[1]-v.focus[1],st.pos[2]-v.focus[2]);
+    const target=Math.max(cyc,1-sstep(0.8,1.3,dc));v.open01+=(target-v.open01)*Math.min(1,dt*22);}
+  updateRbc(dt,camS);updateGas(camS);
+  // Matrizen
+  resize();const w=canvas.width,h=canvas.height,asp=w/h,fov=(asp<1?94:74)*Math.PI/180;
+  const r=qrot(st.q,[1,0,0]),u=qrot(st.q,[0,1,0]),b=qrot(st.q,[0,0,1]);
+  const proj=persp(fov,asp,0.03,90),vp=mul4(proj,viewM(r,u,b,st.pos));
+  const lp=add(st.pos,add(mul(u,0.1),mul(r,0.07)));
+  const fog=[0.24+0.28*st.ox,0.035+0.015*st.ox,0.13-0.085*st.ox];
+  gl.viewport(0,0,w,h);gl.clearColor(fog[0],fog[1],fog[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+  const common=pr=>{gl.useProgram(pr.p);gl.uniformMatrix4fv(pr.loc('uVP'),false,vp);gl.uniform3fv(pr.loc('uCam'),st.pos);gl.uniform3fv(pr.loc('uLP'),lp);gl.uniform3fv(pr.loc('uFog'),fog);gl.uniform1f(pr.loc('uFogD'),0.075);gl.uniform1f(pr.loc('uOxy'),st.ox);gl.uniform1i(pr.loc('uNoise'),0);};
+  // Wände
+  common(progWall);gl.uniform4f(progWall.loc('uPulse'),cAtr(ph),cVent(ph),pArt(ph),reduced?0.4:1);
+  gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.bindVertexArray(wall.vao);gl.drawElements(gl.TRIANGLES,wall.n,gl.UNSIGNED_INT,0);gl.disable(gl.CULL_FACE);
+  // Klappen
+  common(progLeaf);gl.uniform1f(progLeaf.loc('uTime'),st.time);
+  for(const k in valves){const v=valves[k];gl.uniform1f(progLeaf.loc('uClose'),1-v.open01);gl.uniform3fv(progLeaf.loc('uAxis'),v.n);gl.uniform3fv(progLeaf.loc('uC'),v.c);gl.bindVertexArray(v.vao);gl.drawElements(gl.TRIANGLES,v.idx.length,gl.UNSIGNED_SHORT,0);}
+  common(progChord);gl.uniform1f(progChord.loc('uTime'),st.time);gl.uniform3fv(progChord.loc('uCamV'),st.pos);
+  for(const k in valves){const v=valves[k];if(!v.cvao)continue;gl.uniform1f(progChord.loc('uClose'),1-v.open01);gl.uniform3fv(progChord.loc('uAxis'),v.n);gl.uniform3fv(progChord.loc('uC'),v.c);gl.bindVertexArray(v.cvao);gl.drawElements(gl.TRIANGLES,v.cn,gl.UNSIGNED_SHORT,0);}
+  // Blutkörperchen
+  common(progRbc);gl.bindVertexArray(rbc.vao);gl.drawElementsInstanced(gl.TRIANGLES,rbc.ni,gl.UNSIGNED_SHORT,0,rbc.n);
+  // Gasteilchen
+  if(gas.any){gl.useProgram(progPts.p);gl.uniformMatrix4fv(progPts.loc('uVP'),false,vp);gl.uniform1f(progPts.loc('uPx'),h*proj[5]);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.bindVertexArray(gas.vao);gl.drawArrays(gl.POINTS,0,gas.n);gl.depthMask(true);gl.disable(gl.BLEND);}
+  gl.bindVertexArray(null);
+  // Anzeige
+  const k=stIdx[ci];if(k!==st.station)setStation(k);
+  const sv=info.sv,s1=k<NST-1?sv[k+1]:L;$('strip').children[k].style.setProperty('--p',clamp((camS-sv[k])/(s1-sv[k]),0,1).toFixed(3));
+  document.documentElement.style.setProperty('--ox',st.ox.toFixed(2));document.documentElement.style.setProperty('--beat',(cVent(ph)*(reduced?0.3:1)).toFixed(2));
+  if((labTick&7)===0){$('sat').textContent='O₂-Sättigung '+Math.round(75+23*st.ox)+' %';$('phase').textContent=ph<0.12?'Vorhofsystole':ph<0.47?'Systole':'Diastole';}
+  updateLabels(vp,canvas.clientWidth,canvas.clientHeight);drawEcg(ph);
+}
+const ecx=$('ecg').getContext('2d');
+function drawEcg(ph){const W=240,H=68;ecx.clearRect(0,0,W,H);ecx.lineWidth=2.5;ecx.lineJoin='round';ecx.strokeStyle='rgba(246,226,210,.9)';ecx.beginPath();
+  for(let x=0;x<=W-8;x+=2){const p=(((ph-(W-8-x)/(W-8)*1.7)%1)+1)%1,y=H*0.74-ecg(p)*H*0.62;if(x)ecx.lineTo(x,y);else ecx.moveTo(x,y);}
+  ecx.stroke();ecx.fillStyle='#ff6a55';ecx.beginPath();ecx.arc(W-8,H*0.74-ecg(ph)*H*0.62,4.5,0,TAU);ecx.fill();}
+
+requestAnimationFrame(()=>requestAnimationFrame(()=>{build().catch(e=>{console.error(e);$('lmsg').textContent='Das Modell konnte nicht aufgebaut werden: '+e.message;});requestAnimationFrame(frame);}));
+window.__heart={st,get path(){return path;},get info(){return info;},jumpTo,setMode,setPlay,
+  lookFrom(p,t){setMode('free',true);st.pos=p.slice();const f=norm(sub(t,p)),r=norm(cross(f,Math.abs(f[1])>0.95?[1,0,0]:[0,1,0])),u=cross(r,f);st.q=qFromBasis(r,u,mul(f,-1));}};
+})();
+
+</script>
+</body>
+</html>

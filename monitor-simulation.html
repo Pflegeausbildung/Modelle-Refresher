@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor-Simulation</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.view{display:none}
+body.m-monitor #monitor{display:grid}
+body.m-control #control{display:block}
+
+/* =================== MONITOR =================== */
+body.m-monitor{background:#000;overflow:hidden;color:#cfd8e2}
+body.m-monitor.idle{cursor:none}
+#monitor{
+  --ecg:#39e75f; --spo2:#4fd2ff; --co2:#e9edf1; --resp:#ffe14d; --nibp:#d58cff; --temp:#ffa04d;
+  --line:#1b2530; --muted:#6f8090; --hi:#e5172b; --med:#f5c400; --tech:#18b4d4;
+  height:100vh; grid-template-rows:auto 1fr auto auto; background:#04070a; font-variant-numeric:tabular-nums}
+.m-top{display:flex;align-items:center;gap:14px;padding:5px 12px;background:#0c131b;border-bottom:1px solid var(--line);
+  font-size:max(13px,1.6vh);min-height:4.4vh}
+.m-bed{font-weight:700;color:#fff}
+.m-pt{color:var(--muted)}
+.m-alarms{flex:1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.pill{padding:2px 12px;border-radius:3px;font-weight:700;letter-spacing:.3px}
+.pill.hi{background:var(--hi);color:#fff;animation:blink .9s steps(1) infinite}
+.pill.med{background:var(--med);color:#111}
+.pill.tech{background:var(--tech);color:#04121a}
+.pill.adv{border:1px solid var(--tech);color:var(--tech)}
+.m-sil{color:var(--med);font-weight:600}
+@keyframes blink{50%{opacity:.35}}
+.m-main{display:grid;grid-template-columns:1fr minmax(190px,23vw);grid-template-rows:repeat(4,minmax(0,1fr));min-height:0}
+.m-wave{grid-column:1;position:relative;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-height:0}
+.m-wave canvas{position:absolute;inset:0;width:100%;height:100%}
+.wl{position:absolute;left:8px;top:4px;font-size:max(12px,1.5vh);font-weight:600;z-index:2}
+.wl small{color:var(--muted);font-weight:400;margin-left:6px}
+.wmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:max(14px,2vh);
+  color:var(--tech);font-weight:600;letter-spacing:1px;z-index:2;pointer-events:none}
+.co2ref{position:absolute;left:0;right:0;top:12%;border-top:1px dashed #2a3642}
+.param{grid-column:2;position:relative;border-bottom:1px solid var(--line);padding:4px 10px;min-height:0;overflow:hidden}
+.pname{font-size:max(13px,1.7vh);font-weight:600}
+.pname .u{font-size:.8em;color:var(--muted);font-weight:400;margin-left:4px}
+.psub{position:absolute;right:10px;top:5px;font-size:max(11px,1.45vh);color:var(--muted);text-align:right;line-height:1.35}
+.psub b{color:inherit;font-weight:600}
+.plim{position:absolute;left:10px;bottom:6px;font-size:max(10px,1.3vh);color:var(--muted);line-height:1.25}
+.pval{position:absolute;right:12px;bottom:2px;font-size:min(10.5vh,6.8vw);font-weight:300;line-height:1}
+.heart{display:inline-block;margin-right:4px;transition:transform .07s}
+.heart.beat{transform:scale(1.45)}
+.param.al-hi{background:var(--hi);color:#fff!important;animation:blink .9s steps(1) infinite}
+.param.al-med{background:var(--med);color:#111!important}
+.param.al-hi .plim,.param.al-hi .psub,.param.al-med .plim,.param.al-med .psub,.param.al-med .u,.param.al-hi .u{color:inherit;opacity:.8}
+.m-bottom{display:grid;grid-template-columns:minmax(240px,30vw) 1fr minmax(170px,18vw);border-top:1px solid var(--line);height:19vh;min-height:120px}
+.nibp{padding:6px 12px;border-right:1px solid var(--line);color:var(--nibp);position:relative}
+.nibp .hdr{font-size:max(12px,1.5vh);font-weight:600}
+.nibp .hdr span{color:var(--muted);font-weight:400}
+.nibp .val{font-size:min(8.5vh,5.2vw);font-weight:300;line-height:1.05;margin-top:2px;white-space:nowrap}
+.nibp .val small{font-size:.55em;margin-left:6px}
+.nibp .st{font-size:max(11px,1.35vh);color:var(--muted)}
+.nibp.al-med{background:var(--med);color:#111}
+.nibp.al-med .st,.nibp.al-med .hdr span{color:#333}
+.trend{padding:6px 12px;border-right:1px solid var(--line);font-size:max(11px,1.45vh);overflow:hidden}
+.trend table{width:100%;border-collapse:collapse}
+.trend th{color:var(--muted);font-weight:500;text-align:left;padding:2px 6px;border-bottom:1px solid var(--line)}
+.trend td{padding:2px 6px;border-bottom:1px solid #101820}
+.trend td:nth-child(2){color:var(--nibp)} .trend td:nth-child(3){color:var(--ecg)}
+.trend td:nth-child(4){color:var(--spo2)} .trend td:nth-child(5){color:var(--co2)}
+.tempbox{padding:6px 12px;color:var(--temp);position:relative}
+.tempbox .val{font-size:min(8.5vh,5.2vw);font-weight:300;position:absolute;right:12px;bottom:4px}
+.m-keys{display:flex;gap:8px;padding:5px 10px;background:#0c131b;border-top:1px solid var(--line);flex-wrap:wrap}
+.m-keys button{background:#1b2633;color:#cfd8e2;border:1px solid #2c3a49;border-radius:5px;padding:6px 14px;
+  font-size:max(12px,1.4vh);cursor:pointer}
+.m-keys button:hover{background:#243243}
+.m-keys button.on{background:var(--med);color:#111;border-color:var(--med)}
+.m-keys .sp{flex:1}
+.m-keys .kint{display:flex;align-items:center;gap:6px;font-size:max(12px,1.4vh);color:var(--nibp)}
+.m-keys select{background:#1b2633;color:#cfd8e2;border:1px solid #2c3a49;border-radius:5px;padding:5px 8px;font-size:max(12px,1.4vh);cursor:pointer}
+.m-keys .conn{font-size:12px;color:var(--muted);align-self:center}
+.m-start{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:50}
+.m-start .box{background:#101820;border:1px solid #2c3a49;border-radius:12px;padding:28px 32px;max-width:520px;text-align:center}
+.m-start h1{font-size:22px;color:#fff;margin-bottom:8px;font-weight:600}
+.m-start p{color:#9fb0c2;font-size:14px;line-height:1.5;margin-bottom:18px}
+.m-start button{display:block;width:100%;margin-top:10px;padding:12px;border-radius:8px;border:1px solid #2c3a49;
+  background:#1b2633;color:#fff;font-size:15px;cursor:pointer}
+.m-start button.primary{background:#2463eb;border-color:#2463eb}
+.m-start button:hover{filter:brightness(1.15)}
+.m-start .note{font-size:12px;color:#71808f;margin-top:14px;margin-bottom:0}
+
+/* =================== STEUERPULT =================== */
+:root{
+  --c-bg:#eef1f5; --c-card:#fff; --c-text:#1b2430; --c-muted:#5f6e7f; --c-line:#dde3ea; --c-chip:#f2f4f7;
+  --c-acc:#2463eb; --c-acc-soft:#e3ecff; --c-red:#dc2626; --c-yel:#ca9a04; --c-cyan:#0e8fae; --c-ok:#16a34a; --c-chg:#fff6db;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --c-bg:#0e1319; --c-card:#161d25; --c-text:#e3e9ef; --c-muted:#8d9cad; --c-line:#26313d; --c-chip:#1e2731;
+    --c-acc:#4f8cff; --c-acc-soft:#1c2b48; --c-chg:#3a3218;
+  }
+}
+:root[data-theme="dark"]{
+  --c-bg:#0e1319; --c-card:#161d25; --c-text:#e3e9ef; --c-muted:#8d9cad; --c-line:#26313d; --c-chip:#1e2731;
+  --c-acc:#4f8cff; --c-acc-soft:#1c2b48; --c-chg:#3a3218;
+}
+body.m-control{background:var(--c-bg);color:var(--c-text);font-size:14px}
+.c-top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;
+  background:var(--c-card);border-bottom:1px solid var(--c-line)}
+.c-title{font-size:16px;font-weight:700}
+.c-title span{color:var(--c-muted);font-weight:400}
+.conn{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--c-muted)}
+.conn i{width:10px;height:10px;border-radius:50%;background:#9aa5b1}
+.conn.ok i{background:var(--c-ok);box-shadow:0 0 0 3px rgba(22,163,74,.2)}
+.conn.ok{color:var(--c-text)}
+.c-top .sp{flex:1}
+.c-top input{width:110px}
+button,input,select{font:inherit;color:inherit}
+.btn{border:1px solid var(--c-line);background:var(--c-chip);border-radius:7px;padding:7px 12px;cursor:pointer;line-height:1.2}
+.btn:hover{border-color:var(--c-acc)}
+.btn.primary{background:var(--c-acc);border-color:var(--c-acc);color:#fff}
+.btn.on{background:var(--c-acc);border-color:var(--c-acc);color:#fff}
+.btn.danger.on{background:var(--c-red);border-color:var(--c-red)}
+.btn:disabled{opacity:.45;cursor:default}
+input[type=number],input[type=text],select{border:1px solid var(--c-line);background:var(--c-card);border-radius:6px;padding:5px 7px}
+input[type=range]{accent-color:var(--c-acc);flex:1;min-width:80px}
+.c-hint{margin:12px 18px 0;padding:10px 14px;border-radius:8px;background:var(--c-acc-soft);font-size:13px;line-height:1.5}
+.c-hint.warn{background:var(--c-chg)}
+.c-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;padding:14px 18px 30px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--c-card);border:1px solid var(--c-line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--c-muted);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{background:#05090d;border-radius:7px;padding:6px 8px;min-height:62px;font-variant-numeric:tabular-nums}
+.tile small{font-size:11px;color:#7a8a9a;display:block}
+.tile b{font-size:24px;font-weight:400;display:block;text-align:right;line-height:1.2}
+.tile.wide{grid-column:span 2}
+.al-list{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;min-height:26px}
+.al-list .pill{font-size:12px;padding:3px 9px;animation:none}
+.al-list .none{color:var(--c-muted);font-size:13px}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg .btn{padding:5px 9px;font-size:13px}
+.vrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;padding:8px 10px;border-radius:7px;border-left:4px solid transparent}
+.vrow + .vrow{border-top:1px solid var(--c-line)}
+.vrow.chg{background:var(--c-chg)}
+.vname{font-weight:600;font-size:13.5px}
+.vlive{font-size:12px;color:var(--c-muted)}
+.vlive b{color:var(--c-text);font-weight:600}
+.vctl{display:flex;align-items:center;gap:6px;grid-column:1/-1;grid-row:2;min-width:0}
+.vctl .st{width:28px;height:28px;padding:0;border-radius:6px}
+.vctl input[type=number]{width:72px;text-align:right}
+.vctl .unit{width:40px;flex:none;font-size:12px;color:var(--c-muted)}
+.vctl .st,.vctl input[type=number]{flex:none}
+.vlive{text-align:right}
+.vnote{grid-column:1/-1;font-size:11.5px;color:var(--c-muted)}
+.applybar{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line);flex-wrap:wrap}
+.applybar .sp{flex:1}
+.switch{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;user-select:none}
+.switch input{width:16px;height:16px;accent-color:var(--c-acc)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.chips .btn{text-align:left;font-size:13px}
+.chips .btn small{display:block;font-size:11px;opacity:.75}
+.toggles{display:flex;flex-direction:column;gap:7px}
+.lims{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;font-size:13px}
+.lims input{width:70px}
+.lims .h{font-size:11px;color:var(--c-muted)}
+.log{max-height:260px;overflow:auto;font-size:12.5px;font-variant-numeric:tabular-nums;border:1px solid var(--c-line);border-radius:6px}
+.log div{padding:4px 8px;border-bottom:1px solid var(--c-line)}
+.log div span{color:var(--c-muted);margin-right:8px}
+.log .ev{color:var(--c-cyan)}
+.muted{color:var(--c-muted);font-size:12.5px}
+.field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13px}
+@media (max-width:520px){ .tiles{grid-template-columns:repeat(2,1fr)} }
+.al-list .pill.hi{background:var(--c-red);color:#fff}
+.al-list .pill.med{background:#f5c400;color:#111}
+.al-list .pill.tech{background:#18b4d4;color:#04121a}
+.al-list .pill.adv{border:1px solid var(--c-cyan);color:var(--c-cyan)}
+</style>
+</head>
+<body>
+
+<!-- ======================= MONITOR ======================= -->
+<div id="monitor" class="view">
+  <div class="m-top">
+    <span class="m-bed" id="m-bed">Bett 4</span>
+    <span class="m-pt">Erwachsener</span>
+    <div class="m-alarms" id="m-alarms"></div>
+    <span class="m-sil" id="m-sil"></span>
+    <span id="m-clock">--:--</span>
+  </div>
+  <div class="m-main">
+    <div class="m-wave" style="grid-row:1"><span class="wl" style="color:var(--ecg)">II <small>×1</small></span><span class="wmsg" id="wm-ecg"></span><canvas id="c-ecg"></canvas></div>
+    <div class="m-wave" style="grid-row:2"><span class="wl" style="color:var(--spo2)">Pleth</span><span class="wmsg" id="wm-pleth"></span><canvas id="c-pleth"></canvas></div>
+    <div class="m-wave" style="grid-row:3"><span class="wl" style="color:var(--co2)">CO₂ <small>mmHg · <span id="co2scale">50</span></small></span><div class="co2ref"></div><span class="wmsg" id="wm-co2"></span><canvas id="c-co2"></canvas></div>
+    <div class="m-wave" style="grid-row:4"><span class="wl" style="color:var(--resp)">Resp <small>Impedanz</small></span><canvas id="c-resp"></canvas></div>
+
+    <div class="param" id="p-hr" style="grid-row:1;color:var(--ecg)">
+      <div class="pname"><span class="heart" id="m-heart">♥</span>HF<span class="u">/min</span></div>
+      <div class="psub" id="m-rhy"></div>
+      <div class="plim" id="l-hr"></div>
+      <div class="pval" id="m-hr">---</div>
+    </div>
+    <div class="param" id="p-spo2" style="grid-row:2;color:var(--spo2)">
+      <div class="pname">SpO₂<span class="u">%</span></div>
+      <div class="psub">PR <b id="m-pr">---</b><br>PI <b id="m-pi">---</b></div>
+      <div class="plim" id="l-spo2"></div>
+      <div class="pval" id="m-spo2">---</div>
+    </div>
+    <div class="param" id="p-co2" style="grid-row:3;color:var(--co2)">
+      <div class="pname">etCO₂<span class="u">mmHg</span></div>
+      <div class="psub">FiCO₂ <b id="m-fico2">0</b></div>
+      <div class="plim" id="l-co2"></div>
+      <div class="pval" id="m-etco2">---</div>
+    </div>
+    <div class="param" id="p-rr" style="grid-row:4;color:var(--resp)">
+      <div class="pname">AF<span class="u">/min</span></div>
+      <div class="psub" id="m-rrsrc">CO₂</div>
+      <div class="plim" id="l-rr"></div>
+      <div class="pval" id="m-rr">---</div>
+    </div>
+  </div>
+  <div class="m-bottom">
+    <div class="nibp" id="p-nibp">
+      <div class="hdr">NIBP <span>mmHg · <span id="m-nibpt">--:--</span></span></div>
+      <div class="val" id="m-nibp">---/---</div>
+      <div class="st" id="m-nibpst"></div>
+    </div>
+    <div class="trend">
+      <table><thead><tr><th>Zeit</th><th>NIBP</th><th>HF</th><th>SpO₂</th><th>etCO₂</th></tr></thead><tbody id="m-trend"></tbody></table>
+    </div>
+    <div class="tempbox">
+      <div class="pname">Temp<span class="u" style="color:var(--muted)">°C</span></div>
+      <div class="val" id="m-temp">---</div>
+    </div>
+  </div>
+  <div class="m-keys">
+    <button id="k-sil">Alarm stumm</button>
+    <button id="k-nibp">NIBP Start</button>
+    <label class="kint">NIBP-Intervall <select id="k-int"><option value="0">Manuell</option><option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+    <button id="k-full">Vollbild</button>
+    <span class="sp"></span>
+    <span class="conn" id="k-conn">Steuerpult: nicht verbunden</span>
+  </div>
+  <div class="m-start" id="m-start">
+    <div class="box">
+      <h1>Monitor bereit</h1>
+      <p>Ein Klick startet den Monitor und aktiviert den Ton (Alarme, Pulston).</p>
+      <button class="primary" id="s-here">Vollbild auf diesem Bildschirm</button>
+      <button id="s-other">Vollbild auf dem anderen Bildschirm</button>
+      <button id="s-win">Im Fenster starten</button>
+      <p class="note">Tipp: Dieses Fenster zuerst auf den zweiten Bildschirm ziehen, dann „Vollbild auf diesem Bildschirm“ wählen. Die Taste F schaltet den Vollbildmodus jederzeit um.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= STEUERPULT ======================= -->
+<div id="control" class="view">
+  <header class="c-top">
+    <div class="c-title">Monitor-Simulation <span>· Steuerpult</span></div>
+    <div class="conn" id="c-conn"><i></i><span>Monitor nicht verbunden</span></div>
+    <span class="sp"></span>
+    <label class="field" style="margin:0">Bett <input type="text" id="c-bed"></label>
+    <a class="btn primary" id="c-open" href="#monitor" target="_blank" style="text-decoration:none">Monitor in neuem Tab öffnen</a>
+    <button class="btn" id="c-copy" title="Adresse des Monitors kopieren">Monitor-Link kopieren</button>
+  </header>
+  <div class="c-hint" id="c-hint">
+    <b>So geht’s (ohne Pop-up):</b> 1. „Monitor in neuem Tab öffnen“ klicken – oder „Monitor-Link kopieren“ und den Link in einem neuen Browserfenster einfügen.
+    2. Den Monitor-Tab aus der Tableiste herausziehen, damit er ein eigenes Fenster wird, und auf den zweiten Bildschirm schieben.
+    3. Dort „Vollbild auf diesem Bildschirm“ klicken. Das Steuerpult bleibt auf dem Laptop. Beide Tabs verbinden sich automatisch.
+  </div>
+
+  <main class="c-grid">
+    <div class="stack">
+      <section class="card">
+        <h2>Live am Monitor</h2>
+        <div class="tiles">
+          <div class="tile"><small>HF</small><b id="t-hr" style="color:#39e75f">---</b></div>
+          <div class="tile"><small>SpO₂ %</small><b id="t-spo2" style="color:#4fd2ff">---</b></div>
+          <div class="tile"><small>PR</small><b id="t-pr" style="color:#4fd2ff">---</b></div>
+          <div class="tile"><small>AF</small><b id="t-rr" style="color:#ffe14d">---</b></div>
+          <div class="tile"><small>etCO₂</small><b id="t-etco2" style="color:#e9edf1">---</b></div>
+          <div class="tile wide"><small>NIBP <span id="t-nibpt"></span></small><b id="t-nibp" style="color:#d58cff">---</b></div>
+          <div class="tile"><small>Temp</small><b id="t-temp" style="color:#ffa04d">---</b></div>
+        </div>
+        <div class="al-list" id="c-alarms"><span class="none">Keine Alarme</span></div>
+        <div class="row-btns">
+          <button class="btn" id="c-sil">Alarm stumm (2 min)</button>
+          <button class="btn" id="c-nibp">NIBP jetzt messen</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Herzrhythmus</h2>
+        <div class="chips" id="c-rhythm"></div>
+        <div style="margin-top:10px" class="toggles">
+          <label class="switch"><input type="checkbox" id="c-pulse"> Puls vorhanden (aus = pulslos, z. B. PEA bei Sinusrhythmus)</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Störungen &amp; Artefakte</h2>
+        <div class="toggles" id="c-arts"></div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <h2>Vitalwerte <span class="sp"></span></h2>
+        <div class="field">Übergangszeit <div class="seg" id="c-dur"></div></div>
+        <label class="switch" style="margin-bottom:6px"><input type="checkbox" id="c-auto"> Änderungen sofort übernehmen</label>
+        <div id="c-vitals"></div>
+        <div class="applybar">
+          <span class="muted" id="c-pending">Keine offenen Änderungen</span>
+          <span class="sp"></span>
+          <button class="btn" id="c-discard" disabled>Verwerfen</button>
+          <button class="btn primary" id="c-apply" disabled>Übernehmen</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <h2>Szenarien</h2>
+        <div class="chips" id="c-presets"></div>
+        <p class="muted" style="margin-top:8px">Szenarien nutzen die eingestellte Übergangszeit.</p>
+      </section>
+
+      <section class="card">
+        <h2>NIBP</h2>
+        <div class="field">Intervall
+          <select id="c-nibpint">
+            <option value="0">Manuell</option><option value="1">1 min</option><option value="2">2 min</option>
+            <option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option>
+            <option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option>
+          </select>
+          <span class="muted" id="c-nibpstate"></span>
+        </div>
+        <button class="btn" id="c-nibpfail">Nächste Messung fehlschlagen lassen</button>
+      </section>
+
+      <section class="card">
+        <h2>Alarmgrenzen</h2>
+        <div class="lims" id="c-lims"></div>
+      </section>
+
+      <section class="card">
+        <h2>Ton</h2>
+        <div class="toggles">
+          <label class="switch"><input type="checkbox" id="c-snd-alarm"> Alarmtöne</label>
+          <label class="switch"><input type="checkbox" id="c-snd-pulse"> Pulston (Tonhöhe folgt SpO₂)</label>
+          <label class="field" style="margin:0">Lautstärke <input type="range" id="c-snd-vol" min="0" max="1" step="0.05" style="max-width:180px"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Protokoll <span class="sp"></span>
+          <button class="btn" id="c-logcopy" style="padding:3px 8px;font-size:12px">Kopieren</button>
+          <button class="btn" id="c-logclear" style="padding:3px 8px;font-size:12px">Leeren</button></h2>
+        <div class="log" id="c-log"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+// ===================================================================
+// Gemeinsames
+// ===================================================================
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+const gauss = () => { let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const pad = n => String(n).padStart(2,'0');
+const hhmm = d => pad(d.getHours())+':'+pad(d.getMinutes());
+const hhmmss = d => hhmm(d)+':'+pad(d.getSeconds());
+const TAU = 2*Math.PI;
+const ROLE = location.hash.replace('#','') === 'monitor' ? 'monitor' : 'control';
+document.body.classList.add('m-'+ROLE);
+document.title = ROLE==='monitor' ? 'Monitor' : 'Steuerpult · Monitor-Simulation';
+addEventListener('hashchange', () => location.reload());
+
+function defaultCfg(){
+  return {
+    targets:{hr:72, spo2:98, rr:14, etco2:38, sys:122, dia:78, temp:36.8, pi:3.0},
+    rhythm:'sinus', pulse:true,
+    art:{ecgOff:false, spo2Off:false, co2Off:false, motion:false, cpr:false, obstr:false},
+    limits:{hrLo:50, hrHi:120, spo2Lo:90, rrLo:8, rrHi:30, etLo:30, etHi:50, sysLo:90, sysHi:160},
+    nibpInterval:15,
+    sound:{alarm:true, pulse:true, vol:0.5},
+    bed:'Bett 4'
+  };
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+const RHYTHM_NAMES = {sinus:'Sinusrhythmus', af:'Vorhofflimmern', pvc:'Sinus + VES', vt:'Ventrikuläre Tachykardie', vf:'Kammerflimmern', asys:'Asystolie'};
+
+// ---- Verbindung zwischen den Fenstern (mehrere Wege, doppelte Nachrichten werden verworfen) ----
+const CH = 'vitasim-v1';
+const ME = Math.random().toString(36).slice(2,8);
+let seq = 0, peerWin = null, bc = null;
+const seen = [];
+try { bc = new BroadcastChannel(CH); bc.onmessage = e => recv(e.data); } catch(e){}
+addEventListener('message', e => { if(e.data && e.data.__vs) recv(e.data.__vs); });
+addEventListener('storage', e => { if(e.key===CH+'-'+(ROLE==='monitor'?'control':'monitor') && e.newValue){ try{ recv(JSON.parse(e.newValue)); }catch(_){} } });
+function send(msg){
+  msg.id = ME+':'+(++seq); msg.from = ROLE;
+  try { bc && bc.postMessage(msg); } catch(e){}
+  const peer = ROLE==='control' ? peerWin : window.opener;
+  try { if(peer && !peer.closed) peer.postMessage({__vs:msg}, '*'); } catch(e){}
+  try { localStorage.setItem(CH+'-'+ROLE, JSON.stringify(msg)); } catch(e){}
+}
+let onMsg = () => {};
+function recv(msg){
+  if(!msg || msg.from===ROLE || seen.includes(msg.id)) return;
+  seen.push(msg.id); if(seen.length>300) seen.splice(0,100);
+  onMsg(msg);
+}
+
+// ===================================================================
+// MONITOR
+// ===================================================================
+function initMonitor(){
+  const FS = 250, DT = 1/FS;
+  let cfg = defaultCfg();
+  let simT = 0, lastCtrl = -99;
+
+  // ---------- Zielwerte mit weichen Übergängen ----------
+  const tv = clone(cfg.targets), trans = {};
+  function val(k){
+    const tr = trans[k]; if(!tr) return tv[k];
+    const p = tr.dur<=0 ? 1 : Math.min(1, (simT-tr.t0)/tr.dur);
+    const e = p<.5 ? 2*p*p : 1-Math.pow(-2*p+2,2)/2;
+    const v = tr.from + (tr.to-tr.from)*e;
+    if(p>=1){ tv[k]=tr.to; delete trans[k]; }
+    return v;
+  }
+  function targetOf(k){ return trans[k] ? trans[k].to : tv[k]; }
+  function applyCfg(nc, dur){
+    for(const k in nc.targets){
+      const to = +nc.targets[k];
+      if(Math.abs(to - targetOf(k)) < 1e-9) continue;
+      if(!dur){ tv[k]=to; delete trans[k]; }
+      else trans[k] = {from:val(k), to, t0:simT, dur};
+    }
+    const rhythmChanged = nc.rhythm !== cfg.rhythm;
+    const intChanged = nc.nibpInterval !== cfg.nibpInterval;
+    cfg = Object.assign(clone(nc), {targets:cfg.targets});
+    cfg.targets = clone(nc.targets);
+    if(rhythmChanged){
+      if(hasBeats() && nextBeat < simT) nextBeat = simT + 0.15;
+      nextType = cfg.rhythm==='vt' ? 'V' : 'N';
+    }
+    if(intChanged) scheduleNibp();
+    $('k-int').value = cfg.nibpInterval;
+    $('m-bed').textContent = cfg.bed || '';
+    renderLimits();
+  }
+
+  // ---------- Herzaktion ----------
+  let beats = [], nextBeat = 0.4, nextType = 'N', pvcCd = 6, lastBeatT = -99;
+  const rrHist = [], pulseHist = [];
+  let nextComp = 0;
+  const hasBeats = () => !['vf','asys'].includes(cfg.rhythm);
+  function onBeat(){
+    const hr = Math.max(val('hr'), 1), base = 60/hr;
+    const prevIv = beats.length ? simT - beats[beats.length-1].t : base;
+    const b = {t:simT, type:nextType, p:cfg.rhythm!=='af' && nextType==='N', rr:prevIv};
+    // Auswurf: schwächer bei VES, VT und kurzen Intervallen (Pulsdefizit)
+    if(!cfg.pulse) b.amp = 0;
+    else if(b.type==='V') b.amp = cfg.rhythm==='vt' ? clamp(0.55 - (hr-150)/300, 0.15, 0.5) : 0.3;
+    else b.amp = clamp(Math.pow(prevIv/base, 0.8), 0.3, 1.12);
+    beats.push(b); if(beats.length>5) beats.shift();
+    if(prevIv < 4){ rrHist.push(prevIv); if(rrHist.length>10) rrHist.shift(); }
+    lastBeatT = simT;
+    if(b.amp >= 0.42){ pulseHist.push(simT + 0.3); if(pulseHist.length>12) pulseHist.shift(); }
+    if(cfg.sound.pulse){
+      if(!cfg.art.spo2Off && b.amp >= 0.3) tones.push(simT + 0.34);
+      else if(cfg.art.spo2Off && !cfg.art.ecgOff) tones.push(simT + 0.2);
+    }
+    // nächstes Intervall
+    const sinusArr = 1 + 0.025*Math.sin(TAU*respPhase()) + gauss()*0.012;
+    let iv, nt = 'N';
+    switch(cfg.rhythm){
+      case 'af':  iv = base*clamp(1 + (Math.random()-.5)*0.6 + gauss()*0.05, 0.55, 1.65); break;
+      case 'pvc':
+        if(b.type==='V') iv = base*1.38;
+        else if(--pvcCd <= 0){ nt='V'; iv = base*0.62; pvcCd = 3 + Math.floor(Math.random()*9); }
+        else iv = base*sinusArr;
+        break;
+      case 'vt':  nt='V'; iv = base*(1+gauss()*0.008); break;
+      default:    iv = base*sinusArr;
+    }
+    nextBeat = simT + iv; nextType = nt;
+  }
+  const gs = (d,c,w,a) => a*Math.exp(-((d-c)*(d-c))/(2*w*w));
+  function beatN(d,b){
+    const r = clamp(b.rr,0.3,1.6), qt = 0.27*Math.sqrt(r);
+    return (b.p ? gs(d,.08,.022,.13) : 0) - gs(d,.183,.008,.1) + gs(d,.2,.0095,1.05) - gs(d,.219,.009,.28)
+         + gs(d,.2+qt,.05*Math.sqrt(clamp(r,.4,1.4)),.27);
+  }
+  function beatV(d){ return gs(d,.2,.032,1.15) - gs(d,.265,.03,.35) - gs(d,.43,.07,.42); }
+  function cprArt(t){ const ph = (t*110/60)%1; return ph<0.42 ? Math.sin(Math.PI*ph/0.42) : 0; }
+
+  let motE=0, motP=0, wander=0;
+  function ecgAt(t){
+    if(cfg.art.ecgOff) return null;
+    let v = 0;
+    if(cfg.rhythm==='vf'){
+      const a = 0.42 + 0.22*Math.sin(TAU*0.23*t) + 0.12*Math.sin(TAU*0.61*t+1);
+      v = a*(Math.sin(TAU*4.7*t + 0.9*Math.sin(TAU*0.8*t)) + 0.45*Math.sin(TAU*7.3*t+1.3));
+    } else {
+      for(const b of beats){ const d=t-b.t; if(d<0||d>1.6) continue; v += b.type==='N' ? beatN(d,b) : beatV(d); }
+    }
+    if(cfg.rhythm==='af') v += 0.045*Math.sin(TAU*5.9*t) + 0.035*Math.sin(TAU*8.7*t+1) + 0.02*Math.sin(TAU*12.3*t+2);
+    wander = wander*0.999 + gauss()*0.0015;
+    v += 0.05*Math.sin(TAU*respPhase()) + wander + gauss()*0.008;
+    if(cfg.art.motion){ motE = motE*0.993 + gauss()*0.035; v += motE + gauss()*0.06; }
+    if(cfg.art.cpr) v += 1.1*cprArt(t) - 0.35;
+    return v;
+  }
+  function plethShape(x){
+    if(x<0) return 0;
+    let v = x<0.15 ? Math.pow(Math.sin(Math.PI/2*x/0.15),2) : Math.exp(-(x-0.15)/0.3);
+    return v + gs(x,.42,.04,.13) - gs(x,.35,.025,.07);
+  }
+  function plethAt(t){
+    if(cfg.art.spo2Off) return null;
+    const gain = clamp(0.62 + 0.3*Math.log10(Math.max(val('pi'),0.05)), 0.22, 1);
+    let v = 0;
+    for(const b of beats){ if(!b.amp) continue; const d=t-b.t-0.22; if(d<0||d>1.8) continue;
+      v += b.amp*plethShape(d/Math.sqrt(clamp(b.rr,0.35,1.3))); }
+    v = v*gain*(1+0.06*Math.sin(TAU*respPhase()));
+    v += gauss()*0.012/gain;
+    if(cfg.art.motion){ motP = motP*0.99 + gauss()*0.05; v += motP*1.3; }
+    if(cfg.art.cpr) v += 0.55*cprArt(t-0.15);
+    return v;
+  }
+
+  // ---------- Atmung ----------
+  let breath = null, nextBreathT = 1.2, lastBreathT = 0, co2Now = 0, co2EndExp = 0;
+  const brHist = []; let etDisp = null, etHold = 38, fico2 = 0;
+  function respPhase(){ return breath ? clamp((simT-breath.t)/breath.iv,0,1) : 0; }
+  function stepBreath(){
+    const rr = val('rr');
+    if(rr >= 1 && simT >= nextBreathT){
+      if(breath){
+        const iv = simT - breath.t;
+        if(iv < 40){ brHist.push(iv); if(brHist.length>6) brHist.shift(); }
+        etHold = breath.et;
+      }
+      const iv = 60/rr*clamp(1+gauss()*0.06, 0.8, 1.25);
+      breath = {t:simT, iv, ti:Math.min(1.6, iv*0.38), depth:clamp(1+gauss()*0.1,0.7,1.3),
+                et:Math.max(0, val('etco2') + gauss()*0.7), start:co2Now};
+      if(Math.random()<0.03) breath.depth *= 1.7;     // Seufzer
+      nextBreathT = simT + iv; lastBreathT = simT;
+    } else if(rr < 1 && nextBreathT < simT) nextBreathT = simT + 0.5;
+  }
+  function respAt(t){
+    let v = 0;
+    if(breath){
+      const d = t-breath.t, ti = breath.ti;
+      v = d<ti ? breath.depth*(0.5-0.5*Math.cos(Math.PI*d/ti))
+               : breath.depth*Math.exp(-(d-ti)/(0.22*(breath.iv-ti)+0.12));
+    }
+    return v*1.4 - 0.55 + 0.035*Math.sin(TAU*t*Math.max(val('hr'),1)/60) + gauss()*0.006;
+  }
+  function co2At(t){
+    if(cfg.art.co2Off || !breath) return 0;
+    const d = t-breath.t, ti = breath.ti, et = breath.et;
+    if(d < ti) return breath.start*Math.exp(-d/0.07);
+    const te = breath.iv - ti;
+    if(d > breath.iv) return co2EndExp*Math.exp(-(d-breath.iv)/3);
+    const de = d - ti;
+    const rise = 1 - Math.exp(-de/(cfg.art.obstr ? 0.42 : 0.09));
+    const plat = cfg.art.obstr ? 1 : 0.88 + 0.12*Math.min(1,de/te);
+    const v = et*rise*plat;
+    co2EndExp = v;
+    return v;
+  }
+
+  // ---------- NIBP ----------
+  const nibp = {state:'idle', cuff:0, phase:'', top:160, res:null, time:null, failed:false, failNext:false, nextAt:null, alarm:null};
+  function scheduleNibp(){ nibp.nextAt = cfg.nibpInterval ? simT + cfg.nibpInterval*60 : null; }
+  function startNibp(){
+    if(nibp.state==='meas'){ nibp.state='idle'; nibp.cuff=0; event('NIBP-Messung abgebrochen'); return; }
+    nibp.state='meas'; nibp.phase='inf'; nibp.cuff=0; nibp.failed=false;
+    nibp.top = Math.max(160, Math.round(val('sys')+35));
+  }
+  function stepNibp(){
+    if(nibp.state!=='meas'){ if(nibp.nextAt!==null && simT>=nibp.nextAt) startNibp(); return; }
+    if(nibp.phase==='inf'){ nibp.cuff += 38*DT; if(nibp.cuff>=nibp.top) nibp.phase='def'; }
+    else {
+      nibp.cuff -= 6.5*DT;
+      if(nibp.cuff < Math.max(val('dia')-12, 30)) finishNibp();
+    }
+  }
+  function hasPulseSignal(){ return pulseHist.length>1 && simT - pulseHist[pulseHist.length-1] < 4; }
+  function finishNibp(){
+    nibp.state='idle'; nibp.cuff=0;
+    const fail = nibp.failNext || !(hasPulseSignal() && cfg.pulse) || val('sys') < 45 || (cfg.art.motion && Math.random()<0.6) || cfg.art.cpr;
+    nibp.failNext = false; nibp.time = new Date();
+    if(fail){ nibp.res=null; nibp.failed=true; event('NIBP: Messung fehlgeschlagen'); }
+    else {
+      const irr = cfg.rhythm==='af' || cfg.rhythm==='pvc' ? 2 : 1;
+      let s = Math.round(val('sys') + gauss()*3*irr), d = Math.round(val('dia') + gauss()*2.5*irr);
+      if(d >= s-10) d = s-10;
+      nibp.res = {s, d, m:Math.round((s+2*d)/3)};
+      event(`NIBP gemessen: ${s}/${d} (${nibp.res.m})`);
+    }
+    addTrend();
+    scheduleNibp();
+  }
+  function addTrend(){
+    const tr = document.createElement('tr');
+    const r = nibp.res;
+    tr.innerHTML = `<td>${hhmm(nibp.time)}</td><td>${r ? `${r.s}/${r.d} (${r.m})` : '---'}</td><td>${D.hr ?? '---'}</td><td>${D.spo2 ?? '---'}</td><td>${D.etco2 ?? '---'}</td>`;
+    const tb = $('m-trend'); tb.prepend(tr); while(tb.children.length>5) tb.lastChild.remove();
+  }
+
+  // ---------- Ton ----------
+  let actx = null, master = null; const tones = [];
+  function unlockAudio(){
+    try {
+      if(!actx){ actx = new (window.AudioContext||window.webkitAudioContext)(); master = actx.createGain(); master.connect(actx.destination); }
+      if(actx.state==='suspended') actx.resume();
+    } catch(e){}
+  }
+  function tone(freq, dur, when, gain, type){
+    if(!actx || actx.state!=='running') return;
+    const t = actx.currentTime + (when||0), g0 = (gain||0.25)*cfg.sound.vol;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type||'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(g0,t+0.01);
+    g.gain.setValueAtTime(g0,t+dur-0.02); g.gain.linearRampToValueAtTime(0,t+dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.03);
+  }
+  function alarmSound(p){
+    if(p==='hi'){ [0,.17,.34,.72,.89].forEach(d=>tone(988,.13,d,.3,'triangle')); }
+    else if(p==='med'){ [[0,659],[.24,554],[.48,440]].forEach(([d,f])=>tone(f,.18,d,.26,'triangle')); }
+    else if(p==='tech'){ tone(523,.16,0,.2,'triangle'); tone(392,.16,.24,.2,'triangle'); }
+  }
+  function pulseTone(){
+    const sp = D.spo2 ?? 97;
+    tone(clamp(880 - (100-sp)*16, 330, 900), 0.06, 0, 0.16, 'sine');
+  }
+
+  // ---------- Simulation ----------
+  const bufs = {ecg:[], pleth:[], co2:[], resp:[]};
+  function step(){
+    simT += DT;
+    if(hasBeats() && simT >= nextBeat) onBeat();
+    if(cfg.art.cpr && simT >= nextComp){ nextComp = simT + 60/110; if(!cfg.pulse || !hasBeats()) { pulseHist.push(simT+0.15); if(pulseHist.length>12) pulseHist.shift(); } }
+    stepBreath();
+    co2Now = co2At(simT);
+    bufs.ecg.push(ecgAt(simT)); bufs.pleth.push(plethAt(simT));
+    bufs.co2.push(cfg.art.co2Off ? null : co2Now); bufs.resp.push(respAt(simT));
+    stepNibp();
+    while(tones.length && tones[0] <= simT){ tones.shift(); if(cfg.sound.pulse && !silenced()) pulseTone(); }
+    for(const k in bufs) if(bufs[k].length > FS*3) bufs[k].splice(0, bufs[k].length - FS*3);
+  }
+
+  // ---------- Messwerte (wie am Gerät gemittelt) ----------
+  const D = {hr:null, pr:null, spo2:null, pi:null, etco2:null, rr:null, temp:null};
+  let spSm = val('spo2'), spNoise = 0, spArt = 0, tempSm = val('temp');
+  function meanIv(arr, n, since){
+    const a = arr.slice(-n); let m = a.reduce((x,y)=>x+y,0)/a.length;
+    if(since > m*1.4) m = (m*a.length + since)/(a.length+1);
+    return m;
+  }
+  function measure(){
+    // HF aus dem EKG (Mittel über 8 Schläge)
+    if(cfg.art.ecgOff || cfg.rhythm==='vf') D.hr = null;
+    else { const since = simT-lastBeatT; D.hr = (!rrHist.length || since>6) ? 0 : Math.round(60/meanIv(rrHist,8,since)); }
+    // Puls aus der Pleth-Kurve
+    const ps = pulseHist.filter(t=>t<=simT);
+    if(cfg.art.spo2Off || ps.length<2 || simT-ps[ps.length-1] > 5) D.pr = null;
+    else { const iv=[]; for(let i=1;i<ps.length;i++) iv.push(ps[i]-ps[i-1]); D.pr = Math.round(60/meanIv(iv,8,simT-ps[ps.length-1])); }
+    // SpO₂: geglättet (Mittelungszeit ~ 8 s), Artefakte bei Bewegung
+    spSm += (val('spo2') - spSm)*(1-Math.exp(-1/4));
+    spNoise = clamp(spNoise*0.75 + gauss()*0.3, -0.9, 0.9);
+    spArt = cfg.art.motion ? clamp(spArt*0.7 - Math.abs(gauss())*2.2, -14, 0) : spArt*0.5;
+    if(D.pr===null || (cfg.art.cpr && !cfg.pulse)) D.spo2 = cfg.art.cpr && D.pr!==null && Math.random()<0.5 ? Math.round(clamp(spSm-8+gauss()*4,40,100)) : null;
+    else D.spo2 = Math.round(clamp(spSm + spNoise + spArt, 0, 100));
+    D.pi = D.pr===null ? null : (Math.max(0.02, val('pi')*(1+gauss()*0.04)*(cfg.art.motion ? 0.5+Math.random() : 1))).toFixed(val('pi')<1?2:1);
+    // Atmung
+    const sinceBr = simT - lastBreathT;
+    D.rr = (!brHist.length || sinceBr>20) ? 0 : Math.round(60/meanIv(brHist,4,sinceBr));
+    if(cfg.art.co2Off) D.etco2 = null;
+    else if(sinceBr > 20 || !breath) D.etco2 = 0;
+    else D.etco2 = Math.round(etHold);
+    // Temperatur: sehr träge
+    tempSm += (val('temp') - tempSm)*0.08;
+    D.temp = (tempSm + gauss()*0.015).toFixed(1);
+  }
+
+  // ---------- Alarme ----------
+  const alarmState = {}; let active = [], silUntil = -1; const lastPat = {hi:-99, med:-99, tech:-99};
+  const silenced = () => simT < silUntil;
+  const PRI = {hi:0, med:1, tech:2, adv:3};
+  function evalAlarms(){
+    const L = cfg.limits, c = [];
+    const add = (k,p,t,delay,param) => c.push({k,p,t,delay,param});
+    if(cfg.art.ecgOff) add('ecgoff','tech','EKG-ELEKTRODE AB',1);
+    else if(cfg.rhythm==='asys' || D.hr===0) add('asys','hi','ASYSTOLIE',2,'hr');
+    else if(cfg.rhythm==='vf') add('vf','hi','KAMMERFLIMMERN',2,'hr');
+    else if(cfg.rhythm==='vt') add('vt','hi','V-TACHYKARDIE',2,'hr');
+    else {
+      if(D.hr > L.hrHi) add('hrhi', D.hr>L.hrHi+40?'hi':'med', `HF HOCH ${D.hr} > ${L.hrHi}`,4,'hr');
+      if(D.hr < L.hrLo) add('hrlo', D.hr<40?'hi':'med', `HF NIEDRIG ${D.hr} < ${L.hrLo}`,4,'hr');
+      if(cfg.rhythm==='af') add('af','adv','VORHOFFLIMMERN',10);
+      if(cfg.rhythm==='pvc') add('pvc','adv','VES',6);
+    }
+    if(cfg.art.spo2Off) add('spoff','tech','SpO₂-SENSOR AB',1);
+    else if(D.spo2===null) add('nopulse','tech','SpO₂ KEIN PULS',4);
+    else {
+      if(D.spo2 < 85) add('desat','hi',`DESAT SpO₂ ${D.spo2}`,5,'spo2');
+      else if(D.spo2 < L.spo2Lo) add('splo','med',`SpO₂ NIEDRIG ${D.spo2} < ${L.spo2Lo}`,5,'spo2');
+      if(cfg.art.motion) add('spart','tech','SpO₂ ARTEFAKT',3);
+    }
+    if(cfg.art.co2Off) add('co2off','tech','CO₂-LEITUNG GETRENNT',1);
+    if(simT - lastBreathT > 20 && simT > 25) add('apnoe','hi','APNOE',0,'rr');
+    else if(D.rr){
+      if(D.rr > L.rrHi) add('rrhi','med',`AF HOCH ${D.rr} > ${L.rrHi}`,6,'rr');
+      if(D.rr < L.rrLo) add('rrlo','med',`AF NIEDRIG ${D.rr} < ${L.rrLo}`,6,'rr');
+    }
+    if(D.etco2 && !cfg.art.co2Off && simT-lastBreathT<=20){
+      if(D.etco2 > L.etHi) add('ethi','med',`etCO₂ HOCH ${D.etco2} > ${L.etHi}`,6,'co2');
+      if(D.etco2 < L.etLo) add('etlo','med',`etCO₂ NIEDRIG ${D.etco2} < ${L.etLo}`,6,'co2');
+    }
+    if(nibp.failed) add('nibpfail','tech','NIBP MESSUNG FEHLGESCHLAGEN',0);
+    else if(nibp.res){
+      if(nibp.res.s > L.sysHi) add('syshi','med',`NIBP SYS HOCH ${nibp.res.s}`,0,'nibp');
+      if(nibp.res.s < L.sysLo) add('syslo','med',`NIBP SYS NIEDRIG ${nibp.res.s}`,0,'nibp');
+    }
+    const keys = new Set(c.map(a=>a.k));
+    for(const k in alarmState) if(!keys.has(k)) delete alarmState[k];
+    const act = [];
+    for(const a of c){
+      const st = alarmState[a.k] || (alarmState[a.k] = {since:simT, on:false});
+      if(simT - st.since >= a.delay){ if(!st.on){ st.on = true; event('Alarm: '+a.t); } act.push(a); }
+    }
+    act.sort((x,y)=>PRI[x.p]-PRI[y.p]);
+    active = act;
+    // Ton
+    const top = act.find(a=>a.p!=='adv');
+    if(top && cfg.sound.alarm && !silenced()){
+      const per = {hi:5, med:8, tech:15}[top.p];
+      if(simT - lastPat[top.p] >= per){ alarmSound(top.p); lastPat[top.p] = simT; }
+    }
+  }
+
+  // ---------- Anzeige ----------
+  const show = v => v===null || v===undefined ? '---' : v;
+  function renderLimits(){
+    const L = cfg.limits;
+    $('l-hr').innerHTML = `${L.hrHi}<br>${L.hrLo}`;
+    $('l-spo2').innerHTML = `100<br>${L.spo2Lo}`;
+    $('l-co2').innerHTML = `${L.etHi}<br>${L.etLo}`;
+    $('l-rr').innerHTML = `${L.rrHi}<br>${L.rrLo}`;
+  }
+  function render(){
+    $('m-hr').textContent = show(D.hr);
+    $('m-pr').textContent = show(D.pr);
+    $('m-spo2').textContent = show(D.spo2);
+    $('m-pi').textContent = show(D.pi);
+    $('m-etco2').textContent = show(D.etco2);
+    $('m-fico2').textContent = cfg.art.co2Off ? '---' : fico2;
+    $('m-rr').textContent = show(D.rr);
+    $('m-rrsrc').textContent = cfg.art.co2Off ? 'Impedanz' : 'CO₂';
+    $('m-temp').textContent = show(D.temp);
+    $('m-rhy').textContent = cfg.art.ecgOff ? '' : {af:'VHF', pvc:'VES', vt:'VT', vf:'VF', asys:'', sinus:''}[cfg.rhythm];
+    $('wm-ecg').textContent = cfg.art.ecgOff ? 'ELEKTRODE AB' : '';
+    $('wm-pleth').textContent = cfg.art.spo2Off ? 'SENSOR AB' : (D.pr===null ? 'KEIN PULS' : '');
+    $('wm-co2').textContent = cfg.art.co2Off ? 'CO₂-LEITUNG GETRENNT' : '';
+    // NIBP
+    if(nibp.state==='meas'){
+      $('m-nibp').innerHTML = `${Math.round(nibp.cuff)}<small>Manschette</small>`;
+      $('m-nibpst').textContent = 'Messung läuft …';
+    } else {
+      const r = nibp.res;
+      $('m-nibp').innerHTML = r ? `${r.s}/${r.d}<small>(${r.m})</small>` : '---/---';
+      const nx = nibp.nextAt!==null ? Math.max(0, Math.round(nibp.nextAt - simT)) : null;
+      $('m-nibpst').textContent = (cfg.nibpInterval ? `Intervall ${cfg.nibpInterval} min · nächste in ${Math.floor(nx/60)}:${pad(nx%60)}` : 'Manuell');
+    }
+    $('m-nibpt').textContent = nibp.time ? hhmm(nibp.time) : '--:--';
+    $('k-nibp').textContent = nibp.state==='meas' ? 'NIBP Stopp' : 'NIBP Start';
+    // Alarme
+    const box = $('m-alarms'); box.innerHTML = '';
+    active.slice(0,4).forEach(a => { const s=document.createElement('span'); s.className='pill '+a.p; s.textContent=a.t; box.appendChild(s); });
+    ['hr','spo2','co2','rr'].forEach(p => $('p-'+p).classList.remove('al-hi','al-med'));
+    $('p-nibp').classList.remove('al-med');
+    active.forEach(a => { if(!a.param) return; const el=$('p-'+a.param); if(!el) return;
+      if(a.param==='nibp') el.classList.add('al-med');
+      else if(!el.classList.contains('al-hi')) el.classList.add(a.p==='hi'?'al-hi':'al-med'); });
+    const sl = Math.ceil(silUntil - simT);
+    $('m-sil').textContent = sl>0 ? `🔕 ${Math.floor(sl/60)}:${pad(sl%60)}` : '';
+    $('k-sil').classList.toggle('on', sl>0);
+    $('m-clock').textContent = hhmm(new Date());
+    const conn = simT - lastCtrl < 4;
+    $('k-conn').textContent = conn ? 'Steuerpult verbunden' : 'Steuerpult: nicht verbunden';
+  }
+
+  // ---------- Kurven zeichnen ----------
+  class Trace{
+    constructor(id, color, secs, map){ this.c=$(id); this.color=color; this.secs=secs; this.map=map; this.x=0; this.ly=null; this.resize(); }
+    resize(){
+      const r=this.c.getBoundingClientRect(), dpr=devicePixelRatio||1;
+      this.c.width=Math.max(1,r.width*dpr); this.c.height=Math.max(1,r.height*dpr);
+      this.ctx=this.c.getContext('2d'); this.ctx.setTransform(dpr,0,0,dpr,0,0);
+      this.w=r.width; this.h=r.height; this.x=0; this.ly=null;
+    }
+    draw(buf){
+      if(!buf.length || this.w<2) { buf.length=0; return; }
+      const ctx=this.ctx, pps=(this.w/this.secs)/FS, gap=14;
+      ctx.strokeStyle=this.color; ctx.lineWidth=Math.max(1.6, this.h/110); ctx.lineJoin='round'; ctx.lineCap='round';
+      ctx.beginPath();
+      for(const v of buf){
+        const nx=this.x+pps;
+        ctx.clearRect(this.x, 0, pps+gap, this.h);
+        const y = v===null ? null : clamp(this.map(v,this.h), 1, this.h-1);
+        if(y!==null && this.ly!==null){ ctx.moveTo(this.x,this.ly); ctx.lineTo(nx,y); }
+        this.x=nx; this.ly=y;
+        if(this.x>=this.w){ this.x=0; this.ly=null; }
+      }
+      ctx.stroke(); buf.length=0;
+    }
+  }
+  let co2Scale = 50;
+  const traces = {
+    ecg:   new Trace('c-ecg',   '#39e75f', 7,  (v,h)=>h*0.6 - v*h*0.36),
+    pleth: new Trace('c-pleth', '#4fd2ff', 7,  (v,h)=>h*0.85 - v*h*0.55),
+    co2:   new Trace('c-co2',   '#e9edf1', 20, (v,h)=>h*0.9 - (v/co2Scale)*h*0.78),
+    resp:  new Trace('c-resp',  '#ffe14d', 20, (v,h)=>h*0.55 - v*h*0.32),
+  };
+  const ro = new ResizeObserver(()=>Object.values(traces).forEach(t=>t.resize()));
+  document.querySelectorAll('.m-wave').forEach(el=>ro.observe(el));
+
+  let shownBeat = -1;
+  function frame(){
+    for(const k in traces) traces[k].draw(bufs[k]);
+    if(lastBeatT !== shownBeat && !cfg.art.ecgOff){ shownBeat = lastBeatT;
+      const h=$('m-heart'); h.classList.add('beat'); setTimeout(()=>h.classList.remove('beat'),100); }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Takt ----------
+  let lastReal = performance.now(), acc = 0, lastSec = 0;
+  setInterval(()=>{
+    const now = performance.now(); acc += Math.min(1,(now-lastReal)/1000)*FS; lastReal = now;
+    while(acc >= 1){ step(); acc -= 1; }
+    if(simT - lastSec >= 1){
+      lastSec = simT;
+      measure();
+      const want = Math.max(50, Math.ceil((targetOf('etco2')+12)/25)*25);
+      if(want !== co2Scale){ co2Scale = want; $('co2scale').textContent = want; }
+      evalAlarms(); render(); sendStatus();
+    }
+  }, 20);
+
+  function event(text){ send({type:'event', text, time:Date.now()}); }
+  function sendStatus(){
+    send({type:'status', started, D:{...D}, rhythm:cfg.rhythm,
+      nibp:{state:nibp.state, cuff:Math.round(nibp.cuff), res:nibp.res, time:nibp.time?hhmm(nibp.time):null, failNext:nibp.failNext,
+            next:nibp.nextAt!==null?Math.max(0,Math.round(nibp.nextAt-simT)):null},
+      alarms:active.map(a=>({t:a.t,p:a.p})), sil:Math.max(0,Math.ceil(silUntil-simT))});
+  }
+
+  onMsg = msg => {
+    lastCtrl = simT;
+    if(msg.type==='cfg') applyCfg(msg.cfg, msg.dur||0);
+    else if(msg.type==='cmd'){
+      if(msg.cmd==='nibp') startNibp();
+      if(msg.cmd==='silence') toggleSilence();
+      if(msg.cmd==='nibpFail') nibp.failNext = !nibp.failNext;
+    }
+    else if(msg.type==='ping') {}
+  };
+  function toggleSilence(){ silUntil = silenced() ? -1 : simT + 120; render(); event(silenced() ? 'Alarmton stumm (2 min)' : 'Alarmton wieder an'); }
+
+  // ---------- Bedienung am Monitor ----------
+  let started = false;
+  async function begin(where){
+    unlockAudio(); started = true; $('m-start').style.display='none';
+    event('Monitor gestartet');
+    const el = document.documentElement;
+    try{
+      if(where==='other' && 'getScreenDetails' in window){
+        const sd = await window.getScreenDetails();
+        const target = sd.screens.find(s => s !== sd.currentScreen) || sd.currentScreen;
+        await el.requestFullscreen({screen:target});
+      } else if(where!=='win') await el.requestFullscreen();
+    } catch(e){
+      try { if(where!=='win') await el.requestFullscreen(); } catch(_){}
+    }
+  }
+  $('s-other').onclick = () => begin('other');
+  $('s-here').onclick  = () => begin('here');
+  $('s-win').onclick   = () => begin('win');
+  if(!('getScreenDetails' in window)) $('s-other').style.display='none';
+  const toggleFull = () => { unlockAudio(); document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); };
+  $('k-full').onclick = toggleFull;
+  $('k-sil').onclick = () => { unlockAudio(); toggleSilence(); };
+  $('k-nibp').onclick = () => { unlockAudio(); startNibp(); };
+  $('k-int').value = cfg.nibpInterval;
+  $('k-int').onchange = e => {
+    cfg.nibpInterval = +e.target.value; scheduleNibp(); render();
+    send({type:'nibpInterval', v:cfg.nibpInterval});
+  };
+  addEventListener('keydown', e => { if(e.key==='f'||e.key==='F') toggleFull(); });
+  addEventListener('pointerdown', unlockAudio);
+  let idleT; addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT=setTimeout(()=>document.body.classList.add('idle'),3000); });
+
+  renderLimits(); render(); requestAnimationFrame(frame);
+  nibp.nextAt = 4;   // erste Messung kurz nach dem Start
+  send({type:'hello'});
+  setInterval(() => { if(simT - lastCtrl > 3) send({type:'hello'}); }, 3000);
+}
+
+// ===================================================================
+// STEUERPULT
+// ===================================================================
+function initControl(){
+  const VITALS = [
+    {k:'hr',   l:'Herzfrequenz',     u:'/min', min:0,   max:250, step:1,   c:'#16a34a'},
+    {k:'spo2', l:'SpO₂',             u:'%',    min:50,  max:100, step:1,   c:'#0ea5e9'},
+    {k:'rr',   l:'Atemfrequenz',     u:'/min', min:0,   max:60,  step:1,   c:'#ca8a04'},
+    {k:'etco2',l:'etCO₂',            u:'mmHg', min:0,   max:100, step:1,   c:'#64748b'},
+    {k:'sys',  l:'RR systolisch',    u:'mmHg', min:30,  max:260, step:1,   c:'#a855f7', note:true},
+    {k:'dia',  l:'RR diastolisch',   u:'mmHg', min:15,  max:160, step:1,   c:'#a855f7', note:true},
+    {k:'temp', l:'Temperatur',       u:'°C',   min:32,  max:42,  step:0.1, c:'#ea580c'},
+    {k:'pi',   l:'Perfusionsindex',  u:'',     min:0.1, max:10,  step:0.1, c:'#0ea5e9'},
+  ];
+  const ARTS = [['ecgOff','EKG-Elektrode ab'],['spo2Off','SpO₂-Sensor ab'],['co2Off','CO₂-Leitung getrennt'],
+                ['motion','Bewegungsartefakte (Zittern, Unruhe)'],['cpr','Herzdruckmassage (Artefakte)'],['obstr','Obstruktive Kapnografie („Haifischflosse“)']];
+  const PRESETS = [
+    {n:'Stabil', d:'Ausgangswerte', t:{hr:72,spo2:98,rr:14,etco2:38,sys:122,dia:78,temp:36.8,pi:3}},
+    {n:'Hypoxie', d:'SpO₂ 84, Tachypnoe', t:{hr:115,spo2:84,rr:28,etco2:32,sys:145,dia:88,pi:1.6}},
+    {n:'Volumenmangelschock', d:'HF 134, RR 82/52', t:{hr:134,spo2:94,rr:26,etco2:27,sys:82,dia:52,temp:36.1,pi:0.5}},
+    {n:'Septischer Schock', d:'Fieber, RR 84/44', t:{hr:122,spo2:92,rr:26,etco2:29,sys:84,dia:44,temp:39.3,pi:0.9}},
+    {n:'Anaphylaxie', d:'Bronchospasmus, RR 74/38', t:{hr:128,spo2:88,rr:30,etco2:44,sys:74,dia:38,pi:0.7}, a:{obstr:true}},
+    {n:'COPD-Exazerbation', d:'etCO₂ 58, SpO₂ 86', t:{hr:106,spo2:86,rr:28,etco2:58,sys:152,dia:90,pi:2}, a:{obstr:true}},
+    {n:'Opioid-Intoxikation', d:'AF 5, etCO₂ 64', t:{hr:56,spo2:85,rr:5,etco2:64,sys:102,dia:60,pi:1.8}},
+    {n:'Hypertensive Krise', d:'RR 212/122', t:{hr:98,spo2:96,rr:20,etco2:35,sys:212,dia:122,pi:2.5}},
+    {n:'Bradykardie', d:'HF 36, RR 78/46', t:{hr:36,spo2:94,rr:16,etco2:36,sys:78,dia:46,pi:1}},
+    {n:'Tachyarrhythmie', d:'VHF 148', t:{hr:148,spo2:94,rr:22,etco2:34,sys:104,dia:68,pi:1.2}, r:'af'},
+    {n:'Kammerflimmern', d:'Kreislaufstillstand', t:{etco2:10,rr:0}, r:'vf', p:false},
+    {n:'Reanimation läuft', d:'HDM, Beatmung 10/min', t:{etco2:16,rr:10}, r:'vf', p:false, a:{cpr:true}},
+    {n:'ROSC', d:'Spontankreislauf', t:{hr:112,spo2:93,rr:12,etco2:42,sys:104,dia:62,pi:1.2}},
+  ];
+  const DURS = [[0,'Sofort'],[10,'10 s'],[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min']];
+  const LIMS = [['HF','hrLo','hrHi'],['SpO₂','spo2Lo',null],['AF','rrLo','rrHi'],['etCO₂','etLo','etHi'],['NIBP sys','sysLo','sysHi']];
+
+  const load = (k,d) => { try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } };
+  const save = (k,v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  let cfg = Object.assign(defaultCfg(), load('vitasim-cfg', {}));
+  cfg.targets = Object.assign(defaultCfg().targets, cfg.targets); cfg.art = Object.assign(defaultCfg().art, cfg.art);
+  cfg.limits = Object.assign(defaultCfg().limits, cfg.limits); cfg.sound = Object.assign(defaultCfg().sound, cfg.sound);
+  let draft = clone(cfg);
+  let dur = load('vitasim-dur', 30), auto = load('vitasim-auto', true);
+  let log = load('vitasim-log', []);
+  let lastStatus = 0, status = null;
+
+  // ---------- Protokoll ----------
+  function addLog(text, ev){
+    log.unshift({t:Date.now(), text, ev:!!ev}); if(log.length>400) log.length=400;
+    save('vitasim-log', log); renderLog();
+  }
+  function renderLog(){
+    $('c-log').innerHTML = log.length ? log.map(e=>`<div class="${e.ev?'ev':''}"><span>${hhmmss(new Date(e.t))}</span>${e.text}</div>`).join('')
+                                      : '<div class="muted">Noch keine Einträge</div>';
+  }
+  $('c-logcopy').onclick = () => {
+    const txt = log.slice().reverse().map(e=>hhmmss(new Date(e.t))+'  '+e.text).join('\n');
+    navigator.clipboard?.writeText(txt).then(()=>{ $('c-logcopy').textContent='Kopiert'; setTimeout(()=>$('c-logcopy').textContent='Kopieren',1500); });
+  };
+  $('c-logclear').onclick = () => { log=[]; save('vitasim-log',log); renderLog(); };
+
+  // ---------- Senden ----------
+  function push(d){ send({type:'cfg', cfg, dur:d}); save('vitasim-cfg', cfg); }
+  const fmt = (k,v) => k==='temp' ? (+v).toFixed(1) : k==='pi' ? (+v).toFixed(1) : Math.round(v);
+  const durTxt = d => d ? (d<60 ? d+' s' : (d/60)+' min') : 'sofort';
+  function diffs(){
+    const out = [];
+    VITALS.forEach(v => { if(draft.targets[v.k] !== cfg.targets[v.k]) out.push(`${v.l} ${fmt(v.k,cfg.targets[v.k])} → ${fmt(v.k,draft.targets[v.k])}`); });
+    if(draft.rhythm !== cfg.rhythm) out.push('Rhythmus: '+RHYTHM_NAMES[draft.rhythm]);
+    if(draft.pulse !== cfg.pulse) out.push(draft.pulse ? 'Puls vorhanden' : 'Pulslos');
+    ARTS.forEach(([k,l]) => { if(draft.art[k] !== cfg.art[k]) out.push((draft.art[k]?'An: ':'Aus: ')+l); });
+    return out;
+  }
+  function commit(){
+    const d = diffs(); if(!d.length) return;
+    const hasVital = VITALS.some(v => draft.targets[v.k] !== cfg.targets[v.k]);
+    cfg.targets = clone(draft.targets); cfg.rhythm = draft.rhythm; cfg.pulse = draft.pulse; cfg.art = clone(draft.art);
+    push(dur);
+    addLog(d.join(' · ') + (hasVital ? ` (Übergang ${durTxt(dur)})` : ''));
+    renderAll();
+  }
+  function commitImmediate(text){   // Grenzen, Ton, NIBP-Intervall, Bett: immer sofort
+    cfg.limits = clone(draft.limits); cfg.sound = clone(draft.sound); cfg.nibpInterval = draft.nibpInterval; cfg.bed = draft.bed;
+    push(0); if(text) addLog(text);
+  }
+  let deb;
+  function changed(fromSlider){
+    renderAll();
+    if(auto){ clearTimeout(deb); deb = setTimeout(commit, fromSlider ? 400 : 0); }
+  }
+
+  // ---------- Vitalwerte ----------
+  const vbox = $('c-vitals');
+  VITALS.forEach(v => {
+    const row = document.createElement('div'); row.className='vrow'; row.dataset.k=v.k; row.style.borderLeftColor=v.c;
+    row.innerHTML = `<div class="vname">${v.l}</div>
+      <div class="vctl"><button class="btn st" data-d="-1">−</button>
+        <input type="range" min="${v.min}" max="${v.max}" step="${v.step}">
+        <button class="btn st" data-d="1">+</button>
+        <input type="number" min="${v.min}" max="${v.max}" step="${v.step}"><span class="unit">${v.u}</span></div>
+      <div class="vlive">Aktuell <b>–</b></div>
+      ${v.note ? '<div class="vnote">Gilt ab der nächsten NIBP-Messung</div>' : ''}`;
+    vbox.appendChild(row);
+    const rng = row.querySelector('input[type=range]'), num = row.querySelector('input[type=number]');
+    const set = (x, slider) => {
+      x = Math.round(clamp(+x, v.min, v.max)/v.step)*v.step; x = +x.toFixed(1);
+      draft.targets[v.k] = x;
+      if(v.k==='sys' && draft.targets.dia > x-10) draft.targets.dia = Math.max(15, x-10);
+      if(v.k==='dia' && draft.targets.sys < x+10) draft.targets.sys = Math.min(260, x+10);
+      changed(slider);
+    };
+    rng.oninput = () => set(rng.value, true);
+    num.onchange = () => set(num.value, false);
+    row.querySelectorAll('.st').forEach(b => b.onclick = () => set(draft.targets[v.k] + (+b.dataset.d)*v.step, true));
+  });
+  DURS.forEach(([s,l]) => { const b=document.createElement('button'); b.className='btn'; b.textContent=l; b.dataset.s=s;
+    b.onclick=()=>{ dur=s; save('vitasim-dur',dur); renderAll(); }; $('c-dur').appendChild(b); });
+  $('c-auto').onchange = e => { auto = e.target.checked; save('vitasim-auto',auto); if(auto) commit(); renderAll(); };
+  $('c-apply').onclick = commit;
+  $('c-discard').onclick = () => { draft.targets=clone(cfg.targets); draft.rhythm=cfg.rhythm; draft.pulse=cfg.pulse; draft.art=clone(cfg.art); renderAll(); };
+
+  // ---------- Rhythmus / Artefakte ----------
+  Object.entries(RHYTHM_NAMES).forEach(([k,l]) => {
+    const b=document.createElement('button'); b.className='btn'; b.textContent=l; b.dataset.r=k;
+    b.onclick=()=>{ draft.rhythm=k;
+      if(k==='vt' && draft.targets.hr < 140) draft.targets.hr = 180;
+      if(k==='vf' || k==='asys') draft.pulse = false;
+      changed(false); };
+    $('c-rhythm').appendChild(b);
+  });
+  $('c-pulse').onchange = e => { draft.pulse = e.target.checked; changed(false); };
+  ARTS.forEach(([k,l]) => {
+    const lab=document.createElement('label'); lab.className='switch';
+    lab.innerHTML=`<input type="checkbox" data-a="${k}"> ${l}`;
+    lab.querySelector('input').onchange = e => { draft.art[k] = e.target.checked; changed(false); };
+    $('c-arts').appendChild(lab);
+  });
+
+  // ---------- Szenarien ----------
+  PRESETS.forEach(p => {
+    const b=document.createElement('button'); b.className='btn'; b.innerHTML=`${p.n}<small>${p.d}</small>`;
+    b.onclick=()=>{
+      Object.assign(draft.targets, p.t);
+      draft.rhythm = p.r || 'sinus'; draft.pulse = p.p ?? true;
+      draft.art.obstr = !!(p.a && p.a.obstr); draft.art.cpr = !!(p.a && p.a.cpr);
+      addLog('Szenario: '+p.n);
+      changed(false);
+    };
+    $('c-presets').appendChild(b);
+  });
+
+  // ---------- NIBP, Grenzen, Ton, Bett ----------
+  $('c-nibpint').onchange = e => { draft.nibpInterval = +e.target.value; commitImmediate('NIBP-Intervall: '+(draft.nibpInterval?draft.nibpInterval+' min':'manuell')); };
+  $('c-nibp').onclick = () => { send({type:'cmd', cmd:'nibp'}); addLog('NIBP-Messung gestartet'); };
+  $('c-sil').onclick = () => send({type:'cmd', cmd:'silence'});
+  $('c-nibpfail').onclick = () => { send({type:'cmd', cmd:'nibpFail'}); };
+  LIMS.forEach(([l,lo,hi]) => {
+    const name=document.createElement('span'); name.textContent=l; $('c-lims').appendChild(name);
+    [lo,hi].forEach((k,i) => {
+      const w=document.createElement('label'); w.className='h';
+      if(!k){ $('c-lims').appendChild(w); return; }
+      w.innerHTML = `${i?'oben':'unten'} <input type="number" data-l="${k}">`;
+      w.querySelector('input').onchange = e => { draft.limits[k] = +e.target.value; commitImmediate(`Alarmgrenze ${l} ${i?'oben':'unten'}: ${draft.limits[k]}`); };
+      $('c-lims').appendChild(w);
+    });
+  });
+  $('c-snd-alarm').onchange = e => { draft.sound.alarm = e.target.checked; commitImmediate('Alarmtöne '+(e.target.checked?'an':'aus')); };
+  $('c-snd-pulse').onchange = e => { draft.sound.pulse = e.target.checked; commitImmediate('Pulston '+(e.target.checked?'an':'aus')); };
+  $('c-snd-vol').oninput = e => { draft.sound.vol = +e.target.value; clearTimeout(deb); deb=setTimeout(()=>commitImmediate(),200); };
+  $('c-bed').onchange = e => { draft.bed = e.target.value; commitImmediate(); };
+
+  // ---------- Monitorfenster ----------
+  const monUrl = () => location.href.split('#')[0] + '#monitor';
+  $('c-open').href = monUrl();
+  $('c-open').onclick = () => addLog('Monitor-Tab geöffnet');
+  $('c-copy').onclick = () => {
+    const u = monUrl();
+    const done = () => { $('c-copy').textContent='Link kopiert ✓'; setTimeout(()=>$('c-copy').textContent='Monitor-Link kopieren',2000); };
+    if(navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => prompt('Diesen Link in einem neuen Fenster öffnen:', u));
+    else prompt('Diesen Link in einem neuen Fenster öffnen:', u);
+  };
+  function showHint(t, warn){ const h=$('c-hint'); h.innerHTML=t; h.classList.toggle('warn',!!warn); }
+
+  // ---------- Empfang ----------
+  onMsg = msg => {
+    if(msg.type==='hello'){ send({type:'cfg', cfg, dur:0}); }
+    else if(msg.type==='status'){ status = msg; lastStatus = Date.now(); renderLive(); }
+    else if(msg.type==='event'){ addLog(msg.text, true); }
+    else if(msg.type==='nibpInterval'){
+      cfg.nibpInterval = draft.nibpInterval = msg.v; save('vitasim-cfg', cfg); renderAll();
+      addLog('NIBP-Intervall am Monitor: '+(msg.v ? msg.v+' min' : 'manuell'), true);
+    }
+  };
+  setInterval(() => { send({type:'ping'}); renderConn(); }, 1500);
+
+  // ---------- Darstellung ----------
+  const sh = v => v===null || v===undefined ? '---' : v;
+  function renderConn(){
+    const ok = Date.now()-lastStatus < 3500;
+    $('c-conn').classList.toggle('ok', ok);
+    $('c-conn').querySelector('span').textContent = ok ? 'Monitor verbunden' : 'Monitor nicht verbunden';
+    if(ok && status && !status.started) showHint('<b>Monitor verbunden.</b> Im Monitorfenster einmal auf „Vollbild …“ oder „Im Fenster starten“ klicken, damit Ton und Anzeige freigegeben werden.', true);
+    else if(ok) showHint('<b>Monitor läuft.</b> Alle Änderungen hier erscheinen auf dem Monitor. Taste F im Monitorfenster schaltet Vollbild um.');
+  }
+  function renderLive(){
+    const D = status.D;
+    $('t-hr').textContent=sh(D.hr); $('t-spo2').textContent=sh(D.spo2); $('t-pr').textContent=sh(D.pr);
+    $('t-rr').textContent=sh(D.rr); $('t-etco2').textContent=sh(D.etco2); $('t-temp').textContent=sh(D.temp);
+    const n = status.nibp;
+    $('t-nibp').textContent = n.state==='meas' ? `Messung … ${n.cuff}` : (n.res ? `${n.res.s}/${n.res.d} (${n.res.m})` : '---');
+    $('t-nibpt').textContent = n.time ? '· '+n.time : '';
+    $('c-nibpstate').textContent = n.state==='meas' ? 'Messung läuft' : (n.next!==null ? `nächste in ${Math.floor(n.next/60)}:${pad(n.next%60)}` : '');
+    $('c-nibpfail').classList.toggle('on', !!n.failNext); $('c-nibpfail').classList.add('danger');
+    const al = $('c-alarms');
+    al.innerHTML = status.alarms.length ? status.alarms.map(a=>`<span class="pill ${a.p}">${a.t}</span>`).join('') : '<span class="none">Keine Alarme</span>';
+    $('c-sil').textContent = status.sil>0 ? `Alarm stumm: ${Math.floor(status.sil/60)}:${pad(status.sil%60)} (aufheben)` : 'Alarm stumm (2 min)';
+    const liveMap = {hr:D.hr, spo2:D.spo2, rr:D.rr, etco2:D.etco2, temp:D.temp, pi:D.pi,
+      sys:n.res?n.res.s:null, dia:n.res?n.res.d:null};
+    document.querySelectorAll('.vrow').forEach(r => r.querySelector('.vlive b').textContent = sh(liveMap[r.dataset.k]));
+    renderConn();
+  }
+  function renderAll(){
+    document.querySelectorAll('.vrow').forEach(r => {
+      const k=r.dataset.k, v=draft.targets[k];
+      r.querySelector('input[type=range]').value=v; r.querySelector('input[type=number]').value=fmt(k,v);
+      r.classList.toggle('chg', v !== cfg.targets[k]);
+    });
+    document.querySelectorAll('#c-dur .btn').forEach(b => b.classList.toggle('on', +b.dataset.s===dur));
+    document.querySelectorAll('#c-rhythm .btn').forEach(b => b.classList.toggle('on', b.dataset.r===draft.rhythm));
+    $('c-pulse').checked = draft.pulse; $('c-pulse').disabled = ['vf','asys'].includes(draft.rhythm);
+    document.querySelectorAll('#c-arts input').forEach(i => i.checked = draft.art[i.dataset.a]);
+    document.querySelectorAll('#c-lims input').forEach(i => i.value = draft.limits[i.dataset.l]);
+    $('c-nibpint').value = draft.nibpInterval;
+    $('c-snd-alarm').checked = draft.sound.alarm; $('c-snd-pulse').checked = draft.sound.pulse; $('c-snd-vol').value = draft.sound.vol;
+    $('c-bed').value = draft.bed; $('c-auto').checked = auto;
+    const d = diffs();
+    $('c-pending').textContent = d.length ? `${d.length} offene Änderung${d.length>1?'en':''}` : 'Keine offenen Änderungen';
+    $('c-apply').disabled = $('c-discard').disabled = !d.length || auto;
+    $('c-apply').style.display = $('c-discard').style.display = auto ? 'none' : '';
+  }
+  renderAll(); renderLog();
+  send({type:'cfg', cfg, dur:0});
+}
+
+ROLE === 'monitor' ? initMonitor() : initControl();
+</script>
+</body>
+</html>

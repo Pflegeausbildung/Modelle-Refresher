@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kurvenblatt</title>
+<style>
+  :root{
+    color-scheme:light;
+    --papier:#ffffff; --hinter:#d9dcdf; --linie:#9aa1a7; --linie-fein:#d5d9dc; --kopf:#e6e8ea;
+    --text:#1d2329; --grau:#5d666e;
+    --puls:#c62828; --temp:#1565c0; --rr:#111111; --akzent:#0f7a5f;
+    --L:240px; --S:38px; --D:152px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--hinter);color:var(--text);
+    font-family:"Helvetica Neue",Arial,system-ui,sans-serif;font-size:12px}
+  /* ---------- Werkzeugleiste ---------- */
+  .leiste{position:sticky;top:0;z-index:20;background:#22303a;color:#eef2f4;
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px}
+  .leiste b{font-size:14px;letter-spacing:.04em;margin-right:8px}
+  .wz{border:1px solid #4b5c68;background:#2d3d48;color:#eef2f4;border-radius:6px;
+    padding:7px 11px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .wz[aria-pressed="true"]{background:#eef2f4;color:#22303a;border-color:#eef2f4}
+  .wz .sym{font-weight:700;font-size:15px;line-height:1}
+  .trenn{width:1px;height:24px;background:#4b5c68;margin:0 4px}
+  .status{margin-left:auto;font-size:12px;color:#b9c6cf;min-height:1em}
+  /* ---------- Blatt ---------- */
+  .rahmen{overflow-x:auto;padding:16px}
+  .blatt{width:calc(var(--L) + 7*var(--D) + 2px);margin:0 auto;background:var(--papier);
+    border:1px solid var(--linie);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+  .r{display:grid;grid-template-columns:var(--L) repeat(7,var(--D));border-bottom:1px solid var(--linie-fein)}
+  .r.slots{grid-template-columns:var(--L) repeat(28,var(--S))}
+  .r > *{border-right:1px solid var(--linie-fein);min-width:0}
+  .r > *:nth-child(1){border-right:1px solid var(--linie)}
+  .r.slots > *:nth-child(4n+1){border-right:1px solid var(--linie)}
+  .r:not(.slots) > *{border-right:1px solid var(--linie)}
+  .lbl{padding:3px 6px;color:var(--grau);font-size:11px;display:flex;align-items:center;gap:4px;background:#fafafa}
+  .lbl small{margin-left:auto;font-size:10px}
+  .grau{background:var(--kopf)}
+  .grau .lbl{background:var(--kopf);color:var(--text);font-weight:600}
+  .sek{background:var(--kopf);font-weight:700;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    padding:4px 8px;border-bottom:1px solid var(--linie);border-top:1px solid var(--linie)}
+  input,textarea{width:100%;border:0;background:transparent;font:inherit;color:var(--text);
+    padding:3px 5px;outline:none;min-width:0}
+  input:focus,textarea:focus{background:#fff8d6}
+  textarea{resize:none;height:54px;line-height:1.35}
+  .slots input{text-align:center;padding:3px 1px;font-size:11px}
+  .zahl{text-align:center}
+  .nurlesen{color:var(--akzent);font-weight:600;text-align:center;padding:3px 5px}
+  /* Kopfzeile */
+  .kopf{display:grid;grid-template-columns:90px 70px 1.6fr 110px 70px 2fr 140px;border-bottom:1px solid var(--linie)}
+  .kopf label{display:flex;flex-direction:column;border-right:1px solid var(--linie-fein);padding:3px 0 0}
+  .kopf label:last-child{border-right:0}
+  .kopf span{font-size:9.5px;color:var(--grau);padding:0 5px;letter-spacing:.04em}
+  .kopf input{font-size:13px;font-weight:600}
+  .datumzelle{display:flex;align-items:center}
+  .datumzelle input[type=date]{font-size:11px;padding:3px 3px}
+  .datumzelle .kt{width:46px;text-align:center;border-left:1px dotted var(--linie-fein)}
+  .zeit{font-size:10px;color:var(--grau);text-align:center;padding:2px 0}
+  /* Kurve */
+  .kurve{border-bottom:1px solid var(--linie);position:relative}
+  #kurve{display:block;touch-action:manipulation;cursor:crosshair}
+  #kurve text{font-family:inherit}
+  .legende{display:flex;gap:16px;align-items:center;padding:4px 8px;font-size:11px;color:var(--grau);
+    border-bottom:1px solid var(--linie)}
+  .legende i{font-style:normal;font-weight:700;margin-right:4px}
+  .hinweis{max-width:1100px;margin:10px auto 30px;color:#4a545c;font-size:11.5px;text-align:center;padding:0 16px}
+  /* Druck */
+  @media print{
+    @page{size:A4 landscape;margin:7mm}
+    html,body{background:#fff}
+    .leiste,.hinweis{display:none}
+    .rahmen{padding:0;overflow:visible}
+    .blatt{box-shadow:none;zoom:.8}
+    input:focus,textarea:focus{background:transparent}
+  }
+</style>
+</head>
+<body>
+
+<div class="leiste" role="toolbar" aria-label="Werkzeuge">
+  <b>Kurvenblatt</b>
+  <button class="wz" data-wz="p" aria-pressed="true"><span class="sym" style="color:var(--puls)">●</span>Puls</button>
+  <button class="wz" data-wz="rr" aria-pressed="false"><span class="sym">∨∧</span>RR</button>
+  <button class="wz" data-wz="t" aria-pressed="false"><span class="sym" style="color:var(--temp)">×</span>Temp</button>
+  <button class="wz" data-wz="x" aria-pressed="false"><span class="sym">⌫</span>Radierer</button>
+  <span class="trenn"></span>
+  <button class="wz" id="bWerte" aria-pressed="false">Zahlen in Kurve</button>
+  <button class="wz" id="bDruck">Drucken</button>
+  <button class="wz" id="bLeer">Neues Blatt</button>
+  <span class="status" id="status">In die Kurve tippen, um einen Wert einzutragen.</span>
+</div>
+
+<div class="rahmen">
+<div class="blatt" id="blatt">
+
+  <div class="kopf">
+    <label><span>Blatt-Nr.</span><input data-k="k_blatt"></label>
+    <label><span>Jahr</span><input data-k="k_jahr" inputmode="numeric"></label>
+    <label><span>Name, Vorname</span><input data-k="k_name"></label>
+    <label><span>geb. am</span><input data-k="k_geb"></label>
+    <label><span>Alter</span><input data-k="k_alter" inputmode="numeric"></label>
+    <label><span>Diagnose</span><input data-k="k_diag"></label>
+    <label><span>Station / Zimmer</span><input data-k="k_zimmer"></label>
+  </div>
+
+  <div id="oben"></div>
+
+  <div class="legende">
+    <span><i style="color:var(--puls)">●</i>Puls /min</span>
+    <span><i>∨ ∧</i>RR sys / dia mmHg</span>
+    <span><i style="color:var(--temp)">×</i>Temperatur °C</span>
+    <span style="margin-left:auto">Werte lassen sich auch unten in den Zeilen genau eintippen (RR als 120/80).</span>
+  </div>
+  <div class="kurve"><svg id="kurve" xmlns="http://www.w3.org/2000/svg" aria-label="Vitalzeichenkurve"></svg></div>
+
+  <div id="unten"></div>
+</div>
+</div>
+
+<p class="hinweis">Übungs- und Lehrmodell. Eingaben bleiben nur in diesem Browser gespeichert. Nicht für die echte Patientendokumentation.</p>
+
+<script>
+(() => {
+  // ================= Geometrie =================
+  const L = 240, S = 38, D = 4 * S, TAGE = 7, SLOTS = TAGE * 4;
+  const W = L + TAGE * D;
+  const MAJ = 7, MH = 54, TOP = 26, PH = MAJ * MH, H = PH + TOP + 12;
+  const ZEITEN = ["6", "12", "18", "24"];
+  // Skalen: gleiche Hauptlinien für alle drei Werte
+  const SK = {
+    rr: { min: 20, max: 300, step: 5,   name: "RR",   einheit: "mmHg" },
+    p:  { min: 40, max: 180, step: 1,   name: "Puls", einheit: "/min" },
+    t:  { min: 35, max: 42,  step: 0.1, name: "Temp", einheit: "°C" }
+  };
+  const yVon = (sk, v) => TOP + PH - (v - sk.min) / (sk.max - sk.min) * PH;
+  const wertVon = (sk, y) => {
+    let v = sk.min + (TOP + PH - y) / PH * (sk.max - sk.min);
+    v = Math.round(v / sk.step) * sk.step;
+    v = Math.min(sk.max, Math.max(sk.min, v));
+    return sk.step < 1 ? +v.toFixed(1) : Math.round(v);
+  };
+
+  // ================= Speicher =================
+  const KEY = "kurvenblatt_v1";
+  let daten = {};
+  try { daten = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { daten = {}; }
+  let speicherTimer = null;
+  function speichern() {
+    clearTimeout(speicherTimer);
+    speicherTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(daten)); } catch (e) {} }, 250);
+  }
+  function setze(k, v) {
+    if (v === "" || v == null) delete daten[k]; else daten[k] = v;
+    const el = document.querySelector(`[data-k="${k}"]`);
+    if (el && el.value !== (v ?? "")) el.value = v ?? "";
+    speichern();
+  }
+
+  // ================= Zeilen bauen =================
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const eingabe = (k, attrs = {}) => {
+    const i = el(attrs.textarea ? "textarea" : "input");
+    i.dataset.k = k;
+    for (const [a, v] of Object.entries(attrs)) if (a !== "textarea") i.setAttribute(a, v);
+    return i;
+  };
+  function tagZeile(ziel, label, key, opt = {}) {
+    const r = el("div", "r" + (opt.grau ? " grau" : ""));
+    r.appendChild(el("div", "lbl", label));
+    for (let d = 0; d < TAGE; d++) {
+      const c = el("div", opt.cls || "");
+      if (opt.lesen) { c.className = "nurlesen"; c.dataset.lesen = `${key}_${d}`; }
+      else c.appendChild(eingabe(`d_${key}_${d}`, opt.attrs || {}));
+      r.appendChild(c);
+    }
+    ziel.appendChild(r);
+  }
+  function slotZeile(ziel, label, key, attrs = {}) {
+    const r = el("div", "r slots");
+    r.appendChild(el("div", "lbl", label));
+    for (let s = 0; s < SLOTS; s++) {
+      const c = el("div");
+      c.appendChild(eingabe(`s_${key}_${s}`, Object.assign({ inputmode: "decimal" }, attrs)));
+      r.appendChild(c);
+    }
+    ziel.appendChild(r);
+  }
+  const sek = (ziel, t) => ziel.appendChild(el("div", "sek", t));
+
+  // --- oben: Datum, Krankheitstag, Uhrzeit ---
+  const oben = document.getElementById("oben");
+  {
+    const r = el("div", "r grau");
+    r.appendChild(el("div", "lbl", "Datum &ndash; Krankheitstag <small>( ) postop.</small>"));
+    for (let d = 0; d < TAGE; d++) {
+      const c = el("div", "datumzelle");
+      c.appendChild(eingabe(`d_datum_${d}`, { type: "date" }));
+      const kt = eingabe(`d_kt_${d}`, { placeholder: "( )" }); kt.classList.add("kt");
+      c.appendChild(kt);
+      r.appendChild(c);
+    }
+    oben.appendChild(r);
+    const z = el("div", "r slots grau");
+    z.appendChild(el("div", "lbl", "Uhrzeit"));
+    for (let s = 0; s < SLOTS; s++) z.appendChild(el("div", "zeit", ZEITEN[s % 4]));
+    oben.appendChild(z);
+  }
+
+  // --- unten: Messwerte, Bilanz, Medikation ---
+  const unten = document.getElementById("unten");
+  sek(unten, "Messwerte");
+  slotZeile(unten, '<b style="color:var(--puls)">●</b> Puls <small>/min</small>', "p");
+  slotZeile(unten, "<b>∨∧</b> RR <small>sys/dia</small>", "rr");
+  slotZeile(unten, '<b style="color:var(--temp)">×</b> Temp <small>°C</small>', "t");
+  slotZeile(unten, "AF <small>/min</small>", "af");
+  slotZeile(unten, "SpO₂ <small>%</small>", "spo2");
+  slotZeile(unten, "BZ <small>mg/dl</small>", "bz");
+  slotZeile(unten, "Schmerz <small>NRS 0–10</small>", "nrs");
+  slotZeile(unten, "Handzeichen", "hz", { inputmode: "text" });
+
+  sek(unten, "Ausscheidung &amp; Bilanz");
+  tagZeile(unten, "Größe / Körpergewicht <small>kg</small>", "kg");
+  tagZeile(unten, "Einfuhr <small>ml</small>", "ein", { attrs: { inputmode: "numeric", class: "zahl" } });
+  tagZeile(unten, "Ausfuhr <small>ml</small>", "aus", { attrs: { inputmode: "numeric", class: "zahl" } });
+  tagZeile(unten, "Bilanz <small>ml (automatisch)</small>", "bil", { lesen: true });
+  tagZeile(unten, "Stuhl", "stuhl");
+  tagZeile(unten, "Abführmittel", "abf");
+  tagZeile(unten, "Erbrechen", "erb");
+  tagZeile(unten, "OP / VW <small>( )</small>", "opvw", { grau: true });
+  tagZeile(unten, "Sonden / Drainagen", "sonde1");
+  tagZeile(unten, "", "sonde2");
+  tagZeile(unten, "", "sonde3");
+  tagZeile(unten, "Med. gerichtet <small>Hz</small>", "medger", { grau: true });
+  tagZeile(unten, "Med. eingegeben <small>Hz</small>", "medein", { grau: true });
+
+  sek(unten, "Medikation (oral / rektal &middot; i.v. / i.m. / s.c.)");
+  for (let i = 0; i < 12; i++) {
+    const r = el("div", "r");
+    const c0 = el("div"); c0.appendChild(eingabe(`m_lbl_${i}`, { placeholder: i === 0 ? "Präparat, Dosis, Applikation" : "" }));
+    r.appendChild(c0);
+    for (let d = 0; d < TAGE; d++) { const c = el("div"); c.appendChild(eingabe(`m_${i}_${d}`, { class: "zahl" })); r.appendChild(c); }
+    unten.appendChild(r);
+  }
+  tagZeile(unten, "AK <small>Antikoagulation</small>", "ak", { grau: true });
+  tagZeile(unten, "Durchgeführte Diagnostik / Konsile", "diag", { attrs: { textarea: true } });
+  tagZeile(unten, "Besonderheiten &ndash; Arzt", "bes", { attrs: { textarea: true } });
+
+  // Zusatzverordnungen
+  sek(unten, "Notwendige Zusatzverordnungen");
+  {
+    const t = el("div");
+    t.style.display = "grid";
+    t.style.gridTemplateColumns = "100px 70px 1fr 90px 120px 120px 70px";
+    const kopf = ["Datum", "Arzt", "Indikation, Medikation, Applikation", "Dosis", "Datum / Uhrzeit", "Datum / Uhrzeit", "Hz"];
+    kopf.forEach(k => { const c = el("div", "lbl", k); c.style.borderRight = "1px solid var(--linie-fein)"; c.style.borderBottom = "1px solid var(--linie)"; c.style.background = "var(--kopf)"; c.style.color = "var(--text)"; c.style.fontWeight = "600"; t.appendChild(c); });
+    for (let r = 0; r < 6; r++) for (let c = 0; c < kopf.length; c++) {
+      const z = el("div"); z.style.borderRight = "1px solid var(--linie-fein)"; z.style.borderBottom = "1px solid var(--linie-fein)";
+      z.appendChild(eingabe(`z_${r}_${c}`)); t.appendChild(z);
+    }
+    unten.appendChild(t);
+  }
+
+  // ================= Werte laden & Eingaben verbinden =================
+  document.querySelectorAll("[data-k]").forEach(i => {
+    if (daten[i.dataset.k] != null) i.value = daten[i.dataset.k];
+    i.addEventListener("input", () => {
+      setze(i.dataset.k, i.value.trim() === "" ? "" : i.value);
+      if (/^s_(p|rr|t)_/.test(i.dataset.k)) zeichne();
+      if (/^d_(ein|aus)_/.test(i.dataset.k)) bilanz();
+    });
+  });
+  function bilanz() {
+    for (let d = 0; d < TAGE; d++) {
+      const a = parseFloat((daten[`d_ein_${d}`] || "").replace(",", "."));
+      const b = parseFloat((daten[`d_aus_${d}`] || "").replace(",", "."));
+      const z = document.querySelector(`[data-lesen="bil_${d}"]`);
+      if (isNaN(a) && isNaN(b)) { z.textContent = ""; continue; }
+      const v = (isNaN(a) ? 0 : a) - (isNaN(b) ? 0 : b);
+      z.textContent = (v > 0 ? "+" : "") + Math.round(v);
+    }
+  }
+
+  // ================= Kurve =================
+  const svg = document.getElementById("kurve");
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const NS = "http://www.w3.org/2000/svg";
+  const s = (tag, a, txt) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  let zahlenZeigen = false;
+
+  function rahmen() {
+    const g = s("g", { id: "raster" });
+    // Hintergrund
+    g.appendChild(s("rect", { x: 0, y: 0, width: W, height: H, fill: "#fff" }));
+    // Skalenspalten links
+    const sx = [L - 120, L - 80, L - 40];   // RR | Puls | Temp
+    g.appendChild(s("text", { x: 10, y: TOP + 16, "font-size": 12, "font-weight": 700, fill: "#1d2329" }, "Vitalzeichen"));
+    g.appendChild(s("text", { x: 10, y: TOP + 34, "font-size": 10, fill: "#5d666e" }, "Werkzeug wählen,"));
+    g.appendChild(s("text", { x: 10, y: TOP + 47, "font-size": 10, fill: "#5d666e" }, "dann in die Spalte"));
+    g.appendChild(s("text", { x: 10, y: TOP + 60, "font-size": 10, fill: "#5d666e" }, "tippen."));
+    [["RR", "#111"], ["Puls", "#c62828"], ["Temp", "#1565c0"]].forEach(([n, c], i) =>
+      g.appendChild(s("text", { x: sx[i] + 20, y: 14, "font-size": 10, "font-weight": 700, fill: c, "text-anchor": "middle" }, n)));
+    sx.forEach(x => g.appendChild(s("line", { x1: x, y1: 0, x2: x, y2: H, stroke: "#d5d9dc" })));
+    // Linien
+    for (let m = 0; m <= MAJ * 4; m++) {
+      const y = TOP + m * MH / 4, haupt = m % 4 === 0;
+      g.appendChild(s("line", { x1: haupt ? L - 120 : L, y1: y, x2: W, y2: y,
+        stroke: haupt ? "#7d868d" : "#e1e5e8", "stroke-width": haupt ? 1 : 1 }));
+      if (haupt) {
+        const k = m / 4;
+        const rr = SK.rr.max - k * (SK.rr.max - SK.rr.min) / MAJ;
+        const p = SK.p.max - k * (SK.p.max - SK.p.min) / MAJ;
+        const t = SK.t.max - k * (SK.t.max - SK.t.min) / MAJ;
+        [[rr, "#111"], [p, "#c62828"], [t + "°", "#1565c0"]].forEach(([v, c], i) =>
+          g.appendChild(s("text", { x: sx[i] + 20, y: y + 3.5, "font-size": 10.5, fill: c, "text-anchor": "middle",
+            "font-weight": 600 }, v)));
+      }
+    }
+    // 37-°C-Linie leicht hervorheben
+    const y37 = yVon(SK.t, 37), y38 = yVon(SK.t, 38);
+    g.appendChild(s("line", { x1: L, y1: y38, x2: W, y2: y38, stroke: "#1565c0", "stroke-opacity": .35, "stroke-dasharray": "5 4" }));
+    // Spalten
+    for (let k = 0; k <= SLOTS; k++) {
+      const x = L + k * S, tag = k % 4 === 0;
+      g.appendChild(s("line", { x1: x, y1: 0, x2: x, y2: H, stroke: tag ? "#7d868d" : "#e1e5e8", "stroke-width": tag ? 1.4 : 1 }));
+    }
+    return g;
+  }
+  const RASTER = rahmen();
+
+  function lies(k) {
+    const v = daten[k];
+    if (v == null || v === "") return null;
+    const n = parseFloat(String(v).replace(",", "."));
+    return isNaN(n) ? null : n;
+  }
+  function liesRR(sl) {
+    const v = daten[`s_rr_${sl}`];
+    if (!v) return null;
+    const m = String(v).match(/(\d+)\s*[\/\-:]?\s*(\d+)?/);
+    if (!m) return null;
+    const a = +m[1], b = m[2] ? +m[2] : null;
+    return b == null ? { sys: a, dia: null } : { sys: Math.max(a, b), dia: Math.min(a, b) };
+  }
+  const cx = sl => L + sl * S + S / 2;
+
+  function zeichne() {
+    svg.innerHTML = "";
+    svg.appendChild(RASTER.cloneNode(true));
+    // RR
+    for (let sl = 0; sl < SLOTS; sl++) {
+      const r = liesRR(sl); if (!r) continue;
+      const x = cx(sl);
+      const ys = yVon(SK.rr, Math.min(SK.rr.max, Math.max(SK.rr.min, r.sys)));
+      const g = s("g", { stroke: "#111", "stroke-width": 2, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" });
+      g.appendChild(s("title", {}, `RR ${r.sys}${r.dia != null ? "/" + r.dia : ""} mmHg`));
+      g.appendChild(s("polyline", { points: `${x - 7},${ys - 8} ${x},${ys} ${x + 7},${ys - 8}` }));
+      if (r.dia != null) {
+        const yd = yVon(SK.rr, Math.min(SK.rr.max, Math.max(SK.rr.min, r.dia)));
+        g.appendChild(s("polyline", { points: `${x - 7},${yd + 8} ${x},${yd} ${x + 7},${yd + 8}` }));
+        g.appendChild(s("line", { x1: x, y1: ys, x2: x, y2: yd, "stroke-width": 1.2, "stroke-dasharray": "3 3" }));
+        if (zahlenZeigen) g.appendChild(s("text", { x: x + 9, y: yd + 12, "font-size": 9, fill: "#111", stroke: "none" }, r.dia));
+      }
+      if (zahlenZeigen) g.appendChild(s("text", { x: x + 9, y: ys - 4, "font-size": 9, fill: "#111", stroke: "none" }, r.sys));
+      svg.appendChild(g);
+    }
+    // Puls & Temp mit Verbindungslinien
+    [["p", "#c62828"], ["t", "#1565c0"]].forEach(([art, farbe]) => {
+      const pkt = [];
+      for (let sl = 0; sl < SLOTS; sl++) {
+        const v = lies(`s_${art}_${sl}`); if (v == null) continue;
+        const sk = SK[art];
+        pkt.push({ x: cx(sl), y: yVon(sk, Math.min(sk.max, Math.max(sk.min, v))), v });
+      }
+      if (pkt.length > 1) svg.appendChild(s("polyline", { points: pkt.map(q => `${q.x},${q.y}`).join(" "),
+        fill: "none", stroke: farbe, "stroke-width": 1.4, "stroke-opacity": .75 }));
+      pkt.forEach(q => {
+        const g = s("g");
+        g.appendChild(s("title", {}, art === "p" ? `Puls ${q.v}/min` : `Temp ${String(q.v).replace(".", ",")} °C`));
+        if (art === "p") g.appendChild(s("circle", { cx: q.x, cy: q.y, r: 4.5, fill: farbe }));
+        else g.appendChild(s("path", { d: `M${q.x - 5},${q.y - 5}L${q.x + 5},${q.y + 5}M${q.x + 5},${q.y - 5}L${q.x - 5},${q.y + 5}`,
+          stroke: farbe, "stroke-width": 2.4, "stroke-linecap": "round" }));
+        if (zahlenZeigen) g.appendChild(s("text", { x: q.x - 9, y: q.y - 7, "font-size": 9, fill: farbe, "text-anchor": "end" },
+          art === "t" ? String(q.v).replace(".", ",") : q.v));
+        svg.appendChild(g);
+      });
+    });
+  }
+
+  // ================= Werkzeuge =================
+  let wz = "p";
+  const status = document.getElementById("status");
+  document.querySelectorAll(".wz[data-wz]").forEach(b => b.addEventListener("click", () => {
+    wz = b.dataset.wz;
+    document.querySelectorAll(".wz[data-wz]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    status.textContent = { p: "Puls: in die Spalte tippen.", rr: "RR: erst systolisch, dann diastolisch tippen.",
+      t: "Temperatur: in die Spalte tippen.", x: "Radierer: auf einen Eintrag tippen." }[wz];
+  }));
+  const tagText = sl => `Tag ${Math.floor(sl / 4) + 1}, ${ZEITEN[sl % 4]} Uhr`;
+
+  svg.addEventListener("click", ev => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    if (p.x < L || p.x > W || p.y < TOP - 6 || p.y > TOP + PH + 6) return;
+    const sl = Math.min(SLOTS - 1, Math.floor((p.x - L) / S));
+    const y = Math.min(TOP + PH, Math.max(TOP, p.y));
+    if (wz === "p" || wz === "t") {
+      const v = wertVon(SK[wz], y);
+      setze(`s_${wz}_${sl}`, wz === "t" ? String(v).replace(".", ",") : String(v));
+      status.textContent = `${wz === "p" ? "Puls " + v + "/min" : "Temp " + String(v).replace(".", ",") + " °C"} · ${tagText(sl)}`;
+    } else if (wz === "rr") {
+      const v = wertVon(SK.rr, y);
+      const r = liesRR(sl);
+      let neu;
+      if (!r) neu = `${v}`;
+      else if (r.dia == null) neu = `${Math.max(r.sys, v)}/${Math.min(r.sys, v)}`;
+      else { // den näheren Wert ersetzen
+        const naheSys = Math.abs(v - r.sys) <= Math.abs(v - r.dia);
+        const sys = naheSys ? v : r.sys, dia = naheSys ? r.dia : v;
+        neu = `${Math.max(sys, dia)}/${Math.min(sys, dia)}`;
+      }
+      setze(`s_rr_${sl}`, neu);
+      status.textContent = `RR ${neu} mmHg · ${tagText(sl)}`;
+    } else {
+      // Radierer: nächsten Eintrag in der Spalte löschen
+      const kand = [];
+      const pv = lies(`s_p_${sl}`); if (pv != null) kand.push(["p", Math.abs(yVon(SK.p, pv) - y)]);
+      const tv = lies(`s_t_${sl}`); if (tv != null) kand.push(["t", Math.abs(yVon(SK.t, tv) - y)]);
+      const r = liesRR(sl); if (r) kand.push(["rr", Math.min(Math.abs(yVon(SK.rr, r.sys) - y), r.dia != null ? Math.abs(yVon(SK.rr, r.dia) - y) : 1e9)]);
+      kand.sort((a, b) => a[1] - b[1]);
+      if (kand.length) { setze(`s_${kand[0][0]}_${sl}`, ""); status.textContent = `Gelöscht · ${tagText(sl)}`; }
+    }
+    zeichne();
+  });
+
+  document.getElementById("bWerte").addEventListener("click", e => {
+    zahlenZeigen = !zahlenZeigen; e.currentTarget.setAttribute("aria-pressed", zahlenZeigen); zeichne();
+  });
+  document.getElementById("bDruck").addEventListener("click", () => window.print());
+  const bLeer = document.getElementById("bLeer");
+  let leerTimer = null;
+  bLeer.addEventListener("click", () => {
+    if (!bLeer.dataset.sicher) {
+      bLeer.dataset.sicher = "1"; bLeer.textContent = "Wirklich alles löschen?";
+      clearTimeout(leerTimer);
+      leerTimer = setTimeout(() => { delete bLeer.dataset.sicher; bLeer.textContent = "Neues Blatt"; }, 3000);
+      return;
+    }
+    delete bLeer.dataset.sicher; bLeer.textContent = "Neues Blatt";
+    daten = {}; try { localStorage.removeItem(KEY); } catch (e) {}
+    document.querySelectorAll("[data-k]").forEach(i => i.value = "");
+    bilanz(); zeichne();
+    status.textContent = "Neues, leeres Blatt.";
+  });
+
+  bilanz();
+  zeichne();
+})();
+</script>
+</body>
+</html>
