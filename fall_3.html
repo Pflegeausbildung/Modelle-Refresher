@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Fall 3</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#1a1f26;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{text-align:center;padding:14px 16px 0;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:#8b98a6}
+  .pair{display:grid;grid-template-columns:1fr;gap:4px;max-width:1100px;margin:0 auto;padding:4px 8px 16px}
+  @media (min-width:900px){.pair{grid-template-columns:1fr 1fr;align-items:start}}
+  iframe{display:block;width:100%;border:0;height:600px;background:transparent}
+</style>
+</head>
+<body>
+<header>Fall 3</header>
+<div class="pair">
+  <iframe id="ox" title="Pulsoxymeter" allow="autoplay" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;de&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;
+&lt;title&gt;Pulsoxymeter 3&lt;/title&gt;
+&lt;style&gt;
+  :root{ --bg:#06090d; --panel:#0e141b; --edge:#1f2a36; --fg:#e6edf3; --muted:#7d8b99;
+    --pulse:#38f08a; --pulse-dim:#14562f; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#1a1f26;color:var(--fg);
+    font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif}
+  body{display:flex;align-items:center;justify-content:center;padding:16px}
+  .device{width:100%;max-width:520px;background:linear-gradient(#2a313a,#1b2027);
+    border-radius:28px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+  .brand{display:flex;justify-content:space-between;align-items:center;color:var(--muted);
+    font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 6px 10px}
+  .led{width:8px;height:8px;border-radius:50%;background:#2b3;box-shadow:0 0 6px #2b3}
+  .screen{background:var(--bg);border-radius:14px;border:2px solid #000;padding:14px;
+    box-shadow:inset 0 0 30px rgba(0,0,0,.9);display:flex;gap:12px;align-items:stretch}
+  .main{flex:1;min-width:0}
+  .label{color:var(--pulse);font-size:13px;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
+  .heart{font-size:20px;color:var(--pulse-dim);transition:color .05s, transform .05s}
+  .heart.on{color:var(--pulse);transform:scale(1.25);text-shadow:0 0 10px var(--pulse)}
+  canvas{display:block;width:100%;height:220px;margin-top:10px}
+  .bar{width:22px;display:flex;flex-direction:column-reverse;gap:3px;padding:4px 0}
+  .bar span{flex:1;border-radius:2px;background:#0f2a1a}
+  .bar span.on{background:var(--pulse);box-shadow:0 0 6px rgba(56,240,138,.6)}
+  .controls{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
+  button{appearance:none;border:1px solid var(--edge);background:var(--panel);color:var(--fg);
+    padding:12px;border-radius:12px;font-size:15px;cursor:pointer}
+  button.active{border-color:var(--pulse);color:var(--pulse)}
+  .vol{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;
+    background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:10px 12px}
+  .vol input{flex:1;accent-color:var(--pulse)}
+&lt;/style&gt;
+&lt;style&gt;html,body{height:auto!important;min-height:0!important}body{display:block!important;padding:8px!important}.device,.wrap{margin:0 auto}&lt;/style&gt;&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;device&quot;&gt;
+  &lt;div class=&quot;brand&quot;&gt;&lt;span&gt;Pulsoxymeter&lt;/span&gt;&lt;span class=&quot;led&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;screen&quot;&gt;
+    &lt;div class=&quot;main&quot;&gt;
+      &lt;div class=&quot;label&quot;&gt;&lt;span class=&quot;heart&quot; id=&quot;heart&quot;&gt;♥&lt;/span&gt; PLETH&lt;/div&gt;
+      &lt;canvas id=&quot;pleth&quot;&gt;&lt;/canvas&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;bar&quot; id=&quot;bar&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;controls&quot;&gt;
+    &lt;button id=&quot;soundBtn&quot;&gt;🔇 Ton aus&lt;/button&gt;
+    &lt;label class=&quot;vol&quot;&gt;🔉 &lt;input id=&quot;vol&quot; type=&quot;range&quot; min=&quot;0&quot; max=&quot;1&quot; step=&quot;0.01&quot; value=&quot;0.4&quot;&gt; 🔊&lt;/label&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+(() =&gt; {
+  // ================= KONFIGURATION =================
+  const CFG = {
+    loop: 60,            // Sekunden, danach Wiederholung
+    hrMin: 45, hrMax: 50,
+    jitter: 0.015,       // Schlag-zu-Schlag-Variabilität (regelmäßig)
+    amp: 0.8,            // Pulsstärke (normal)
+    ampVar: 0.04,
+    esEvery: 10,         // alle 10 s ein vorzeitiger Schlag
+    esFirst: 5,          // erster bei 5 s → 5, 15, 25, 35, 45, 55
+    esCoupling: 0.55,    // Vorzeitigkeit (Anteil vom normalen RR)
+    esAmp: 0.4,          // schwacher Puls des Extraschlags
+    postAmp: 1.15,       // kräftigerer Schlag nach der Pause
+    seed: 37
+  };
+  // =================================================
+
+  // deterministischer Zufall → jede Minute identisch
+  let s = CFG.seed;
+  const rnd = () =&gt; (s = (s * 16807) % 2147483647) / 2147483647;
+  const clamp = (x, a, b) =&gt; Math.min(b, Math.max(a, x));
+
+  // Schläge für eine Minute vorberechnen
+  const beats = [];
+  (function build() {
+    const meanHR = (CFG.hrMin + CFG.hrMax) / 2;
+    const phase = rnd() * Math.PI * 2;
+    const list = [];                 // {t, kind: &#x27;n&#x27;|&#x27;es&#x27;|&#x27;post&#x27;}
+    let t = 0, nextEs = CFG.esFirst;
+    list.push({ t: 0, kind: &#x27;n&#x27; });
+    while (true) {
+      const hr = meanHR + (CFG.hrMax - CFG.hrMin) / 2 * Math.sin(phase + 2 * Math.PI * t / CFG.loop);
+      const m = (60 / hr) * (1 + (rnd() * 2 - 1) * CFG.jitter);
+      if (t + m &gt; nextEs &amp;&amp; nextEs &lt; CFG.loop) {
+        // Extraschlag + kompensatorische Pause (Summe = 2 normale Intervalle)
+        list.push({ t: t + m * CFG.esCoupling, kind: &#x27;es&#x27; });
+        t += 2 * m;
+        list.push({ t, kind: &#x27;post&#x27; });
+        nextEs += CFG.esEvery;
+      } else {
+        t += m;
+        if (t &gt;= CFG.loop - 0.3) break;
+        list.push({ t, kind: &#x27;n&#x27; });
+      }
+    }
+    // auf exakt 60 s strecken (Abweichung &lt; 1 RR)
+    const k = CFG.loop / t;
+    for (const b of list) {
+      const A = b.kind === &#x27;es&#x27; ? CFG.amp * CFG.esAmp
+              : b.kind === &#x27;post&#x27; ? CFG.amp * CFG.postAmp
+              : CFG.amp * (1 + (rnd() * 2 - 1) * CFG.ampVar);
+      beats.push({ t: b.t * k, A });
+    }
+  })();
+  const N = beats.length, L = CFG.loop;
+
+  // Pulskurve
+  const PEAK = 0.12;
+  function shape(t) {
+    if (t &lt; 0 || t &gt; 1.2) return 0;
+    const w = t &lt; PEAK ? 0.04 : 0.085;
+    const sys = Math.exp(-((t - PEAK) ** 2) / (2 * w * w));
+    const dic = 0.30 * Math.exp(-((t - 0.36) ** 2) / (2 * 0.05 ** 2));
+    const notch = -0.10 * Math.exp(-((t - 0.29) ** 2) / (2 * 0.018 ** 2));
+    return Math.max(0, sys + dic + notch) * Math.exp(-Math.max(0, t - 0.45) * 3);
+  }
+  const beatTime = k =&gt; Math.floor(k / N) * L + beats[((k % N) + N) % N].t;
+  const beatAmp = k =&gt; beats[((k % N) + N) % N].A;
+  function plethAt(e) {
+    // Schläge im Fenster [e-1.2, e] finden
+    let k = Math.floor(e / L) * N + upper(e - Math.floor(e / L) * L) - 1;
+    let v = 0;
+    for (; k &gt;= -N; k--) {
+      const bt = beatTime(k);
+      if (e - bt &gt; 1.2) break;
+      v += beatAmp(k) * shape(e - bt);
+    }
+    return v;
+  }
+  function upper(x) { let lo = 0, hi = N; while (lo &lt; hi) { const m = (lo + hi) &gt;&gt; 1; if (beats[m].t &lt;= x) lo = m + 1; else hi = m; } return lo; }
+
+  // Elemente
+  const heartEl = document.getElementById(&#x27;heart&#x27;);
+  const barEl = document.getElementById(&#x27;bar&#x27;);
+  const canvas = document.getElementById(&#x27;pleth&#x27;);
+  const ctx = canvas.getContext(&#x27;2d&#x27;);
+  const BAR_N = 12;
+  for (let i = 0; i &lt; BAR_N; i++) barEl.appendChild(document.createElement(&#x27;span&#x27;));
+  const barSegs = [...barEl.children];
+
+  // Ton
+  let audio = null, soundOn = false, volume = 0.4, unlockEl = null;
+  function beep(when, A) {
+    const osc = audio.createOscillator(), g = audio.createGain();
+    osc.type = &#x27;sine&#x27;; osc.frequency.value = 860;
+    const peak = volume * clamp(0.75 + 0.25 * A, 0.6, 1);
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(peak, when + 0.005);
+    g.gain.setValueAtTime(peak, when + 0.06);
+    g.gain.linearRampToValueAtTime(0, when + 0.085);
+    osc.connect(g).connect(audio.destination);
+    osc.start(when); osc.stop(when + 0.1);
+  }
+  function silentWav() {
+    const sr = 8000, n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) =&gt; [...str].forEach((c, i) =&gt; v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, &#x27;RIFF&#x27;); v.setUint32(4, 36 + n * 2, true); w(8, &#x27;WAVE&#x27;); w(12, &#x27;fmt &#x27;);
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, &#x27;data&#x27;); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: &#x27;audio/wav&#x27; }));
+  }
+  function unlockAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = &#x27;playback&#x27;; } catch (e) {}
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (!unlockEl) { unlockEl = document.createElement(&#x27;audio&#x27;); unlockEl.src = silentWav();
+      unlockEl.loop = true; unlockEl.setAttribute(&#x27;playsinline&#x27;, &#x27;&#x27;); }
+    unlockEl.play().catch(() =&gt; {});
+    const p = audio.resume();
+    const b = audio.createBuffer(1, 1, 22050), src = audio.createBufferSource();
+    src.buffer = b; src.connect(audio.destination); src.start(0);
+    return p;
+  }
+  const soundBtn = document.getElementById(&#x27;soundBtn&#x27;);
+  soundBtn.addEventListener(&#x27;click&#x27;, () =&gt; {
+    const p = unlockAudio();
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? &#x27;🔊 Ton an&#x27; : &#x27;🔇 Ton aus&#x27;;
+    soundBtn.classList.toggle(&#x27;active&#x27;, soundOn);
+    if (!soundOn &amp;&amp; unlockEl) unlockEl.pause();
+    Promise.resolve(p).catch(() =&gt; {});
+  });
+  document.addEventListener(&#x27;visibilitychange&#x27;, () =&gt; {
+    if (!document.hidden &amp;&amp; soundOn &amp;&amp; audio &amp;&amp; audio.state !== &#x27;running&#x27;) audio.resume().catch(() =&gt; {});
+  });
+  document.getElementById(&#x27;vol&#x27;).addEventListener(&#x27;input&#x27;, e =&gt; volume = +e.target.value);
+
+  // Anzeige
+  let W = 0, H = 0, x = 0, lastY = null;
+  const SPEED = 110;
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = &#x27;#06090d&#x27;; ctx.fillRect(0, 0, W, H);
+    x = 0; lastY = null;
+  }
+  window.addEventListener(&#x27;resize&#x27;, resize); resize();
+  const yOf = v =&gt; H * 0.9 - v * H * 0.68;
+
+  const t0 = performance.now() / 1000 - beats[0].t + 0.5; // Startversatz
+  let lastE = performance.now() / 1000 - t0;
+  let nextK = 0; while (beatTime(nextK) + PEAK &lt; lastE) nextK++;
+
+  function frame() {
+    const e = performance.now() / 1000 - t0;
+    if (e - lastE &gt; 0.5) { // Tab war im Hintergrund
+      x = 0; lastY = null; lastE = e;
+      while (beatTime(nextK) + PEAK &lt; e) nextK++;
+    }
+    // Schläge: Ton + Herz am systolischen Gipfel
+    while (beatTime(nextK) + PEAK &lt;= e) {
+      const A = beatAmp(nextK);
+      if (soundOn &amp;&amp; audio) beep(audio.currentTime + 0.005, A);
+      heartEl.classList.add(&#x27;on&#x27;);
+      setTimeout(() =&gt; heartEl.classList.remove(&#x27;on&#x27;), 120);
+      nextK++;
+    }
+
+    const dt = e - lastE, dx = dt * SPEED, steps = Math.max(1, Math.ceil(dx / 2));
+    ctx.lineWidth = 2.4; ctx.strokeStyle = &#x27;#38f08a&#x27;; ctx.lineJoin = &#x27;round&#x27;;
+    for (let i = 1; i &lt;= steps; i++) {
+      const ts = lastE + dt * i / steps;
+      let nx = x + dx / steps;
+      if (nx &gt;= W) { nx -= W; x = 0; lastY = null; }
+      ctx.shadowBlur = 0; ctx.fillStyle = &#x27;#06090d&#x27;; ctx.fillRect(nx, 0, 18, H);
+      ctx.shadowColor = &#x27;rgba(56,240,138,.6)&#x27;; ctx.shadowBlur = 6;
+      const y = yOf(plethAt(ts));
+      if (lastY !== null) { ctx.beginPath(); ctx.moveTo(x, lastY); ctx.lineTo(nx, y); ctx.stroke(); }
+      x = nx; lastY = y;
+    }
+    ctx.shadowBlur = 0;
+
+    const lvl = Math.round(clamp(plethAt(e) / 1.1, 0, 1) * BAR_N);
+    barSegs.forEach((sg, i) =&gt; sg.classList.toggle(&#x27;on&#x27;, i &lt; lvl));
+
+    lastE = e;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+  <iframe id="bp" title="Blutdruck" allow="autoplay" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;de&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1,user-scalable=no&quot;&gt;
+&lt;title&gt;Blutdruckmessung 3&lt;/title&gt;
+&lt;style&gt;
+  :root{ --bg:#1a1f26; --panel:#232a33; --edge:#36414e; --fg:#e6edf3; --muted:#8b98a6; --accent:#e5484d; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);
+    font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif}
+  body{display:flex;align-items:center;justify-content:center;padding:16px}
+  .wrap{width:100%;max-width:440px}
+  .gaugeBox{background:radial-gradient(circle at 50% 35%,#3a434f,#20262e);border-radius:24px;padding:16px;
+    box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+  #gauge{display:block;width:100%;aspect-ratio:1/1}
+  .pwBox{margin-top:12px;background:#06090d;border-radius:14px;border:2px solid #000;padding:8px 10px 10px;
+    box-shadow:inset 0 0 20px rgba(0,0,0,.9)}
+  .pwLabel{color:#38f08a;font-size:11px;letter-spacing:.12em}
+  #pw{display:block;width:100%;height:90px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  button{appearance:none;border:1px solid var(--edge);background:var(--panel);color:var(--fg);
+    padding:14px 10px;border-radius:14px;font-size:15px;cursor:pointer;user-select:none;touch-action:manipulation}
+  button:active{filter:brightness(1.3)}
+  button.active{border-color:#38f08a;color:#38f08a}
+  #pump,#dump{font-size:17px;padding:18px;background:linear-gradient(#2c3540,#232a33)}
+  #pump.hold{border-color:var(--accent);color:#ffb3b5}
+  .row{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;
+    background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px}
+  .row input{flex:1;accent-color:#e5e9ee}
+  .hint{text-align:center;color:var(--muted);font-size:12px;margin-top:10px;line-height:1.4}
+&lt;/style&gt;
+&lt;style&gt;html,body{height:auto!important;min-height:0!important}body{display:block!important;padding:8px!important}.device,.wrap{margin:0 auto}&lt;/style&gt;&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;wrap&quot;&gt;
+  &lt;div class=&quot;gaugeBox&quot;&gt;&lt;canvas id=&quot;gauge&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+  &lt;div class=&quot;pwBox&quot;&gt;&lt;div class=&quot;pwLabel&quot;&gt;PULS&lt;/div&gt;&lt;canvas id=&quot;pw&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+  &lt;div class=&quot;controls&quot;&gt;
+    &lt;button id=&quot;pump&quot;&gt;Aufpumpen&lt;/button&gt;
+    &lt;button id=&quot;dump&quot;&gt;Ablassen&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;hint&quot;&gt;Aufpumpen, bis die Pulswelle verschwindet, dann noch etwa 30 mmHg weiter pumpen. Danach ablassen.&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+(() =&gt; {
+  // ================= KONFIGURATION =================
+  const CFG = {&quot;esEvery&quot;: 10, &quot;esCoupling&quot;: 0.55, &quot;esSys&quot;: 0.8, &quot;sys&quot;: 230, &quot;dia&quot;: 100, &quot;hrMin&quot;: 45, &quot;hrMax&quot;: 50, &quot;jitter&quot;: 0.015, &quot;ampScale&quot;: 1.2, &quot;soundScale&quot;: 1.0};
+  // =================================================
+  const clamp = (x, a, b) =&gt; Math.min(b, Math.max(a, x));
+  const now = () =&gt; performance.now() / 1000;
+
+  // ---------- Kreislauf / Schläge ----------
+  const beats = [];
+  let nextBeat = now() + 0.5, lastBeat = now(), nextEs = now() + (CFG.esEvery || 1e9) * 0.6;
+  const t0 = now();
+  function scheduleBeat(t) {
+    const mid = (CFG.hrMin + CFG.hrMax) / 2, half = (CFG.hrMax - CFG.hrMin) / 2;
+    const hr = mid + half * Math.sin(2 * Math.PI * (t - t0) / 40);
+    const m = (60 / hr) * (1 + (Math.random() * 2 - 1) * CFG.jitter);
+    let kind = beats.length &amp;&amp; beats[beats.length - 1].kind === &#x27;es&#x27; ? &#x27;post&#x27; : &#x27;n&#x27;;
+    const A = kind === &#x27;post&#x27; ? 1.15 : 1;
+    const sys = CFG.sys + (Math.random() * 2 - 1) * 2 + (kind === &#x27;post&#x27; ? 4 : 0);
+    beats.push({ t, A, sys, kind });
+    lastBeat = t;
+    if (CFG.esEvery &amp;&amp; t + m &gt; nextEs) {
+      // vorzeitiger Schlag mit kompensatorischer Pause
+      const es = t + m * CFG.esCoupling;
+      beats.push({ t: es, A: 0.45, sys: CFG.sys * CFG.esSys, kind: &#x27;es&#x27; });
+      nextBeat = t + 2 * m;
+      nextEs += CFG.esEvery;
+    } else nextBeat = t + m;
+    while (beats.length &gt; 8) beats.shift();
+  }
+
+  // ---------- Manschettendruck ----------
+  let P = 0, pumpQueue = 0, valve = 0, dumping = false;
+  const MAP = CFG.dia + (CFG.sys - CFG.dia) / 3;
+  const W = Math.max(14, (CFG.sys - CFG.dia) * 0.7);
+  function oscAmp(p, b) {
+    if (p &lt; 8) return 0;
+    return 3.2 * CFG.ampScale * b.A * Math.exp(-(((p - MAP) / W) ** 2)) + 0.4 * b.A * CFG.ampScale;
+  }
+  function oscShape(t) {
+    if (t &lt; 0 || t &gt; 0.9) return 0;
+    const tp = 0.07;
+    return (t / tp) * Math.exp(1 - t / tp);
+  }
+
+  // ---------- Ton ----------
+  let audio = null, soundOn = true, volume = 0.8, unlockEl = null, hissGain = null;
+  function silentWav() {
+    const sr = 8000, n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, s) =&gt; [...s].forEach((c, i) =&gt; v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, &#x27;RIFF&#x27;); v.setUint32(4, 36 + n * 2, true); w(8, &#x27;WAVE&#x27;); w(12, &#x27;fmt &#x27;);
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, &#x27;data&#x27;); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: &#x27;audio/wav&#x27; }));
+  }
+  let noiseBuf = null;
+  function unlockAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = &#x27;playback&#x27;; } catch (e) {}
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i &lt; d.length; i++) d[i] = Math.random() * 2 - 1;
+      // Zischen des Ventils
+      const src = audio.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const bp = audio.createBiquadFilter(); bp.type = &#x27;bandpass&#x27;; bp.frequency.value = 2500; bp.Q.value = 0.8;
+      hissGain = audio.createGain(); hissGain.gain.value = 0;
+      src.connect(bp).connect(hissGain).connect(audio.destination); src.start();
+    }
+    if (!unlockEl) { unlockEl = document.createElement(&#x27;audio&#x27;); unlockEl.src = silentWav();
+      unlockEl.loop = true; unlockEl.setAttribute(&#x27;playsinline&#x27;, &#x27;&#x27;); }
+    unlockEl.play().catch(() =&gt; {});
+    const p = audio.resume();
+    const b = audio.createBuffer(1, 1, 22050), s = audio.createBufferSource();
+    s.buffer = b; s.connect(audio.destination); s.start(0);
+    return p;
+  }
+  // Korotkoff-Ton: dumpfes Klopfen
+  function korotkoff(intensity, muffled) {
+    const t = audio.currentTime + 0.005;
+    const g = audio.createGain();
+    const lp = audio.createBiquadFilter(); lp.type = &#x27;lowpass&#x27;;
+    lp.frequency.value = muffled ? 260 : 700;
+    g.connect(audio.destination);
+    const peak = volume * intensity * CFG.soundScale;
+    // tonaler Anteil
+    const o = audio.createOscillator(); o.type = &#x27;sine&#x27;;
+    o.frequency.setValueAtTime(muffled ? 120 : 170, t);
+    o.frequency.exponentialRampToValueAtTime(muffled ? 70 : 90, t + 0.09);
+    const og = audio.createGain();
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(peak, t + 0.006);
+    og.gain.exponentialRampToValueAtTime(0.0008, t + (muffled ? 0.16 : 0.11));
+    o.connect(og).connect(lp).connect(g); o.start(t); o.stop(t + 0.2);
+    // Klick-Anteil
+    if (!muffled) {
+      const n = audio.createBufferSource(); n.buffer = noiseBuf;
+      const ng = audio.createGain(); const bp = audio.createBiquadFilter();
+      bp.type = &#x27;bandpass&#x27;; bp.frequency.value = 450; bp.Q.value = 1.2;
+      ng.gain.setValueAtTime(peak * 0.7, t); ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.035);
+      n.connect(bp).connect(ng).connect(g); n.start(t, Math.random() * 0.5); n.stop(t + 0.05);
+    }
+  }
+  function pumpSound() {
+    if (!soundOn || !audio) return;
+    const t = audio.currentTime;
+    const n = audio.createBufferSource(); n.buffer = noiseBuf;
+    const f = audio.createBiquadFilter(); f.type = &#x27;lowpass&#x27;; f.frequency.value = 900;
+    const g = audio.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12 * volume, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    n.connect(f).connect(g).connect(audio.destination); n.start(t, Math.random() * 0.5); n.stop(t + 0.25);
+  }
+  function onBeatSound(b) {
+    if (!soundOn || !audio) return;
+    if (P &gt; CFG.dia &amp;&amp; P &lt; b.sys) {
+      const span = b.sys - CFG.dia, x = (b.sys - P) / span;     // 0 bei Systole → 1 bei Diastole
+      const muffled = x &gt; 0.82;
+      const inten = b.A * (muffled ? 0.55 : (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, x * 1.2))));
+      korotkoff(inten, muffled);
+    }
+  }
+
+  // ---------- Zifferblatt ----------
+  const cv = document.getElementById(&#x27;gauge&#x27;), ctx = cv.getContext(&#x27;2d&#x27;);
+  let S = 300;
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    S = cv.clientWidth;
+    cv.width = S * dpr; cv.height = S * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener(&#x27;resize&#x27;, resize); resize();
+  const ang = p =&gt; (-90 + 22 + p * (316 / 300)) * Math.PI / 180;
+
+  function drawGauge(pn) {
+    const c = S / 2, R = S * 0.47;
+    ctx.clearRect(0, 0, S, S);
+    // Chromring
+    let g = ctx.createLinearGradient(0, 0, S, S);
+    g.addColorStop(0, &#x27;#f2f4f7&#x27;); g.addColorStop(0.5, &#x27;#8c939c&#x27;); g.addColorStop(1, &#x27;#e8ebef&#x27;);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R, 0, 2 * Math.PI); ctx.fill();
+    // Zifferblatt
+    g = ctx.createRadialGradient(c, c * 0.8, R * 0.1, c, c, R * 0.92);
+    g.addColorStop(0, &#x27;#ffffff&#x27;); g.addColorStop(1, &#x27;#e6e8ea&#x27;);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R * 0.92, 0, 2 * Math.PI); ctx.fill();
+    // Skala
+    ctx.strokeStyle = &#x27;#111&#x27;; ctx.fillStyle = &#x27;#111&#x27;;
+    for (let p = 0; p &lt;= 300; p += 2) {
+      const a = ang(p), major = p % 10 === 0, big = p % 20 === 0;
+      const r1 = R * 0.88, r2 = R * (big ? 0.76 : major ? 0.79 : 0.83);
+      ctx.lineWidth = big ? S * 0.007 : S * 0.0035;
+      ctx.beginPath();
+      ctx.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
+      ctx.lineTo(c + Math.cos(a) * r2, c + Math.sin(a) * r2); ctx.stroke();
+      if (big) {
+        ctx.font = `600 ${S * 0.052}px system-ui, sans-serif`;
+        ctx.textAlign = &#x27;center&#x27;; ctx.textBaseline = &#x27;middle&#x27;;
+        ctx.fillText(p, c + Math.cos(a) * R * 0.66, c + Math.sin(a) * R * 0.66);
+      }
+    }
+    // Nullbereich
+    ctx.fillStyle = &#x27;#2b7a3d&#x27;;
+    ctx.beginPath(); ctx.arc(c, c, R * 0.9, ang(-4), ang(4)); ctx.arc(c, c, R * 0.84, ang(4), ang(-4), true); ctx.fill();
+    // Beschriftung
+    ctx.fillStyle = &#x27;#333&#x27;; ctx.font = `700 ${S * 0.05}px system-ui, sans-serif`;
+    ctx.fillText(&#x27;mmHg&#x27;, c, c - R * 0.3);
+    ctx.fillStyle = &#x27;#777&#x27;; ctx.font = `500 ${S * 0.03}px system-ui, sans-serif`;
+    ctx.fillText(&#x27;SPHYGMOMANOMETER&#x27;, c, c - R * 0.19);
+    // Anschlagstift
+    const ap = ang(-9);
+    ctx.fillStyle = &#x27;#444&#x27;; ctx.beginPath();
+    ctx.arc(c + Math.cos(ap) * R * 0.8, c + Math.sin(ap) * R * 0.8, S * 0.009, 0, 2 * Math.PI); ctx.fill();
+    // Zeiger
+    const a = ang(clamp(pn, -6, 306));
+    ctx.save(); ctx.translate(c, c); ctx.rotate(a);
+    ctx.shadowColor = &#x27;rgba(0,0,0,.35)&#x27;; ctx.shadowBlur = S * 0.012; ctx.shadowOffsetY = S * 0.006;
+    ctx.fillStyle = &#x27;#c4161c&#x27;;
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.18, -S * 0.012); ctx.lineTo(R * 0.86, -S * 0.0025);
+    ctx.lineTo(R * 0.86, S * 0.0025); ctx.lineTo(-R * 0.18, S * 0.012); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // Nabe
+    g = ctx.createRadialGradient(c - S * 0.01, c - S * 0.01, 1, c, c, S * 0.04);
+    g.addColorStop(0, &#x27;#888&#x27;); g.addColorStop(1, &#x27;#222&#x27;);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, S * 0.035, 0, 2 * Math.PI); ctx.fill();
+    // Glasreflex
+    g = ctx.createLinearGradient(0, c - R, 0, c);
+    g.addColorStop(0, &#x27;rgba(255,255,255,.35)&#x27;); g.addColorStop(1, &#x27;rgba(255,255,255,0)&#x27;);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c, c - R * 0.45, R * 0.7, R * 0.4, 0, 0, 2 * Math.PI); ctx.fill();
+  }
+
+  // ---------- Pulswelle (distal der Manschette) ----------
+  const pw = document.getElementById(&#x27;pw&#x27;), pctx = pw.getContext(&#x27;2d&#x27;);
+  let PW = 0, PH = 0, px = 0, pLastY = null;
+  function pwResize() {
+    const dpr = window.devicePixelRatio || 1;
+    PW = pw.clientWidth; PH = pw.clientHeight;
+    pw.width = PW * dpr; pw.height = PH * dpr;
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pctx.fillStyle = &#x27;#06090d&#x27;; pctx.fillRect(0, 0, PW, PH);
+    px = 0; pLastY = null;
+  }
+  window.addEventListener(&#x27;resize&#x27;, pwResize); pwResize();
+  const PK = 0.12;
+  function pShape(t) {
+    if (t &lt; 0 || t &gt; 1.2) return 0;
+    const w = t &lt; PK ? 0.04 : 0.085;
+    const sys = Math.exp(-((t - PK) ** 2) / (2 * w * w));
+    const dic = 0.30 * Math.exp(-((t - 0.36) ** 2) / (2 * 0.05 ** 2));
+    const notch = -0.10 * Math.exp(-((t - 0.29) ** 2) / (2 * 0.018 ** 2));
+    return Math.max(0, sys + dic + notch) * Math.exp(-Math.max(0, t - 0.45) * 3);
+  }
+  // Durchlass: über dem systolischen Druck kein Puls, knapp darunter abgeschwächt
+  const pass = (p, b) =&gt; clamp((b.sys - p) / 25, 0, 1);
+  function pwAt(t) {
+    let v = 0;
+    for (const b of beats) v += b.A * pass(P, b) * pShape(t - b.t);
+    return v * Math.min(1, CFG.ampScale);
+  }
+  function drawPw(t0, t1) {
+    const dt = t1 - t0, dx = dt * 110, steps = Math.max(1, Math.ceil(dx / 2));
+    pctx.lineWidth = 2.2; pctx.strokeStyle = &#x27;#38f08a&#x27;; pctx.lineJoin = &#x27;round&#x27;;
+    for (let i = 1; i &lt;= steps; i++) {
+      const ts = t0 + dt * i / steps;
+      let nx = px + dx / steps;
+      if (nx &gt;= PW) { nx -= PW; px = 0; pLastY = null; }
+      pctx.shadowBlur = 0; pctx.fillStyle = &#x27;#06090d&#x27;; pctx.fillRect(nx, 0, 16, PH);
+      pctx.shadowColor = &#x27;rgba(56,240,138,.6)&#x27;; pctx.shadowBlur = 5;
+      const y = PH * 0.88 - pwAt(ts) * PH * 0.7;
+      if (pLastY !== null) { pctx.beginPath(); pctx.moveTo(px, pLastY); pctx.lineTo(nx, y); pctx.stroke(); }
+      px = nx; pLastY = y;
+    }
+    pctx.shadowBlur = 0;
+  }
+
+  // ---------- Schleife ----------
+  let needle = 0, needleV = 0, last = now();
+  function frame() {
+    const t = now();
+    let dt = t - last; last = t;
+    if (dt &gt; 0.5) { dt = 0.016; if (nextBeat &lt; t) nextBeat = t + 0.3; }
+    while (t &gt;= nextBeat) { scheduleBeat(nextBeat); }
+    // Schläge im Klangzeitpunkt auslösen
+    for (const b of beats) if (!b.done &amp;&amp; t &gt;= b.t) { b.done = true; onBeatSound(b); }
+
+    // Druck
+    if (pumpQueue &gt; 0) { const d = Math.min(pumpQueue, 140 * dt); P += d; pumpQueue -= d; }
+    let rate = 0;
+    if (dumping) rate = P &gt; 40 ? 5 : 15;   // gleichmäßig ca. 5 mmHg/s, unter 40 zügiger
+    else if (valve &gt; 0) rate = valve * (0.55 + 0.45 * Math.min(1, P / 120));
+    P = Math.max(0, Math.min(300, P - rate * dt));
+    if (dumping &amp;&amp; P &lt; 0.5) { dumping = false; P = 0; dumpBtn.textContent = &#x27;Ablassen&#x27;; dumpBtn.classList.remove(&#x27;active&#x27;); }
+    if (hissGain) hissGain.gain.setTargetAtTime(soundOn &amp;&amp; P &gt; 1 ? clamp(rate / 60, 0, 1) * 0.05 * volume : 0, audio.currentTime, 0.05);
+
+    // Zeigerziel = Druck + Pulsschwingung
+    let target = P;
+    for (const b of beats) target += oscAmp(P, b) * oscShape(t - b.t);
+    // Zeiger mit leichter Trägheit
+    const k = 900, damp = 48;
+    needleV += ((target - needle) * k - needleV * damp) * Math.min(dt, 0.03);
+    needle += needleV * Math.min(dt, 0.03);
+    drawGauge(needle);
+    drawPw(t - dt, t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---------- Bedienung ----------
+  const pumpBtn = document.getElementById(&#x27;pump&#x27;);
+  let holdTimer = null;
+  function pumpOnce() { if (!audio || audio.state !== &#x27;running&#x27;) unlockAudio(); if (P &lt; 300) { pumpQueue += 16; pumpSound(); } }
+  pumpBtn.addEventListener(&#x27;pointerdown&#x27;, e =&gt; {
+    e.preventDefault(); if (dumping) dumpBtn.click();
+    pumpOnce(); pumpBtn.classList.add(&#x27;hold&#x27;);
+    clearInterval(holdTimer); holdTimer = setInterval(pumpOnce, 380);
+  });
+  const stop = () =&gt; { clearInterval(holdTimer); holdTimer = null; pumpBtn.classList.remove(&#x27;hold&#x27;); };
+  [&#x27;pointerup&#x27;, &#x27;pointerleave&#x27;, &#x27;pointercancel&#x27;].forEach(ev =&gt; pumpBtn.addEventListener(ev, stop));
+  pumpBtn.addEventListener(&#x27;contextmenu&#x27;, e =&gt; e.preventDefault());
+
+  const dumpBtn = document.getElementById(&#x27;dump&#x27;);
+  dumpBtn.addEventListener(&#x27;click&#x27;, () =&gt; {
+    dumping = !dumping; if (dumping) pumpQueue = 0;
+    dumpBtn.textContent = dumping ? &#x27;Ablassen stoppen&#x27; : &#x27;Ablassen&#x27;;
+    dumpBtn.classList.toggle(&#x27;active&#x27;, dumping);
+  });
+
+  document.addEventListener(&#x27;visibilitychange&#x27;, () =&gt; {
+    if (!document.hidden &amp;&amp; soundOn &amp;&amp; audio &amp;&amp; audio.state !== &#x27;running&#x27;) audio.resume().catch(() =&gt; {});
+  });
+})();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+</div>
+<script>
+  // Höhe der Rahmen an den Inhalt anpassen
+  document.querySelectorAll('iframe').forEach(f => {
+    const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.ceil(d.body.getBoundingClientRect().height) + 'px'; } catch (e) {} };
+    f.addEventListener('load', () => {
+      fit();
+      try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {}
+      setTimeout(fit, 300);
+    });
+    window.addEventListener('resize', () => setTimeout(fit, 50));
+  });
+</script>
+</body>
+</html>
