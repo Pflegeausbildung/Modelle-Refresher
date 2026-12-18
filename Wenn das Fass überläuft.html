@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wenn das Fass überläuft</title>
+<meta name="claude:search" content="Interaktive Lehr-Animation für die Pflegeausbildung in der Psychiatrie. Drei animierte Bilder erklären, wie psychische Krisen entstehen: das Stressfass (Vulnerabilitäts-Stress-Modell), der Reizfilter bei Psychosen und das Toleranzfenster bei Gefühlsausbrüchen. Man fügt Belastungen hinzu, verstellt Regler und spielt ein Fallbeispiel ab. Dunkles Petrol mit Wasserblau und Korallrot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Familjen+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d3440;--bg2:#0a2a34;--panel:#124351;--ink:#eef6f5;--dim:#a9c6c8;--water:#5cc8e0;--coral:#ff6b4a;--sand:#f2d49b;--line:rgba(238,246,245,.18)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Familjen Grotesk",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:12px}
+h3{font-size:21px;margin-bottom:6px}
+header p{max-width:62ch;color:var(--dim);margin:12px 0 0}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+nav button{font:inherit;font-weight:700;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+.scene{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.scene[hidden]{display:none}
+@media(max-width:860px){.scene{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--bg2);border-radius:18px;overflow:hidden;position:relative}
+canvas{display:block;width:100%;height:clamp(360px,58vh,500px)}
+.status{padding:14px 18px;font-weight:700;border-top:1px solid var(--line);min-height:76px;transition:color .3s}
+.status.warn{color:var(--sand)}.status.bad{color:var(--coral)}
+.side p{margin:0 0 14px;max-width:62ch}
+.side .lead{font-size:18px}
+label{display:block;font-weight:700;margin:18px 0 2px}
+.hint{color:var(--dim);font-size:15px;margin:0 0 4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--water);font-size:16px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btns button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 14px;border-radius:10px;border:0;cursor:pointer;background:var(--panel);color:var(--ink)}
+.btns button:hover{background:#1a5666}
+.btns .main{background:var(--water);color:#062029}
+.btns .main:hover{background:#7fd6ea}
+.btns .stop{background:transparent;border:2px solid var(--line)}
+.caption{background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:14px;min-height:3em}
+.caption:empty{display:none}
+.note{font-size:14px;color:var(--dim)}
+.lessons{background:var(--ink);color:#0b2a33}
+.lessons .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:20px}
+@media(max-width:760px){.lessons .cols{grid-template-columns:minmax(0,1fr)}}
+.lessons h3{color:#0d3440}
+.lessons p{margin:0 0 10px}
+.lessons .big{font-family:"Familjen Grotesk",system-ui,sans-serif;font-size:clamp(24px,2.6vw,30px);line-height:1.15;max-width:34ch;margin:0}
+.lessons .em{color:#c2381c;font-weight:700}
+.src{font-size:14px;color:#3c5a60;margin-top:28px;max-width:90ch}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>Wenn das Fass überläuft</h1>
+  <p>Wie entstehen Psychosen und Gefühlsausbrüche? Drei bewegte Bilder für den Unterricht mit Auszubildenden in der Psychiatrie – zum Vorführen, Ausprobieren und Besprechen.</p>
+  <nav role="tablist">
+    <button role="tab" id="t-stressfass" data-s="stressfass" aria-selected="true">Das Stressfass</button>
+    <button role="tab" id="t-reizfilter" data-s="reizfilter" aria-selected="false">Der Reizfilter</button>
+    <button role="tab" id="t-toleranzfenster" data-s="toleranzfenster" aria-selected="false">Das Toleranzfenster</button>
+  </nav>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+
+<!-- Szene 1 -->
+<section class="scene" id="stressfass">
+  <div class="stage"><canvas id="c1" aria-label="Animiertes Fass, das sich mit Belastungen füllt"></canvas><div class="status" id="st1"></div></div>
+  <div class="side">
+    <h2>Das Stressfass</h2>
+    <p class="lead">Jeder Mensch bringt ein unterschiedlich volles Fass mit. Belastungen tropfen hinein, Bewältigung lässt ab. Läuft es über, kommt es zur Krise.</p>
+    <p>Nicht der letzte Tropfen ist „schuld“ – sondern alles, was schon drin war.</p>
+    <div class="btns"><button class="main" id="play1">Fallbeispiel abspielen</button><button class="stop" id="reset1">Zurücksetzen</button></div>
+    <div class="caption" id="cap1" aria-live="polite"></div>
+    <label for="vuln">Verletzlichkeit (Vulnerabilität)</label>
+    <p class="hint">Gene, Geburtskomplikationen, frühe Traumata, Vernachlässigung</p>
+    <input type="range" id="vuln" min="0" max="100" value="35">
+    <label>Belastung hineinwerfen</label>
+    <div class="btns" id="drops1"></div>
+    <label for="res">Abfluss: Bewältigung und Hilfe</label>
+    <p class="hint">Schlaf, Medikation, Gespräche, Struktur, Beziehungen, Skills</p>
+    <input type="range" id="res" min="0" max="100" value="20">
+  </div>
+</section>
+
+<!-- Szene 2 -->
+<section class="scene" id="reizfilter" hidden>
+  <div class="stage"><canvas id="c2" aria-label="Reize strömen durch einen Filter in den Kopf"></canvas><div class="status" id="st2"></div></div>
+  <div class="side">
+    <h2>Der Reizfilter</h2>
+    <p class="lead">Unser Gehirn sortiert ständig: Wichtiges kommt ins Bewusstsein, Unwichtiges bleibt draußen. In der Psychose wird dieser Filter durchlässig.</p>
+    <p>Ein Zuviel an Dopamin markiert Zufälliges als bedeutsam. Dann <b>gilt plötzlich alles mir</b> – das ist der Wahn. Innere Gedanken klingen wie äußere Stimmen – das sind Halluzinationen.</p>
+    <label for="dop">Dopamin-Überaktivität und Stress</label>
+    <input type="range" id="dop" min="0" max="100" value="15">
+    <div class="btns" id="pre2"></div>
+    <div class="caption" id="cap2" aria-live="polite"></div>
+    <p class="note">Für Pflege wichtig: Für die Betroffenen ist das Erleben real. Reizarme Umgebung, kurze klare Sätze und Ernstnehmen der Angst – ohne den Wahn zu bestätigen oder auszudiskutieren.</p>
+  </div>
+</section>
+
+<!-- Szene 3 -->
+<section class="scene" id="toleranzfenster" hidden>
+  <div class="stage"><canvas id="c3" aria-label="Erregungskurve im Toleranzfenster"></canvas><div class="status" id="st3"></div></div>
+  <div class="side">
+    <h2>Das Toleranzfenster</h2>
+    <p class="lead">Solange die innere Erregung im Fenster bleibt, kann ein Mensch fühlen <i>und</i> denken. Schießt sie darüber, übernimmt das Alarmsystem: Wut, Panik, Gefühlsausbruch.</p>
+    <p>Bei vielen Patientinnen und Patienten ist das Fenster eng – durch Trauma, Schlafmangel, Entzug, Psychose oder eine Persönlichkeitsstörung.</p>
+    <label for="win">Breite des Fensters</label>
+    <p class="hint">eng: Trauma, Erschöpfung, Entzug · weit: Sicherheit, Schlaf, Beziehung</p>
+    <input type="range" id="win" min="15" max="85" value="45">
+    <label>Was passiert auf Station?</label>
+    <div class="btns" id="act3"></div>
+    <div class="caption" id="cap3" aria-live="polite"></div>
+  </div>
+</section>
+
+</div></main>
+
+<section class="band lessons"><div class="wrap">
+  <h2>Was die Auszubildenden mitnehmen sollen</h2>
+  <p class="big">Krisen haben fast nie <span class="em">eine</span> Ursache. Sie entstehen, wenn Verletzlichkeit und Belastung zusammen die Grenze überschreiten.</p>
+  <div class="cols">
+    <div><h3>Verstehen statt bewerten</h3><p>Ein Ausbruch ist kein „Charakterfehler“, sondern ein übergelaufenes Fass oder ein überfordertes Alarmsystem. Das entlastet beide Seiten.</p></div>
+    <div><h3>Frühwarnzeichen sehen</h3><p>Schlafstörung, Rückzug, Gereiztheit, Misstrauen: Der Spiegel steigt lange, bevor er überläuft. Hier hat Pflege den größten Einfluss.</p></div>
+    <div><h3>Den Abfluss öffnen</h3><p>Medikation, Schlaf, Tagesstruktur, Beziehung und ruhige Begleitung senken den Spiegel. Konfrontation in der Übererregung füllt ihn weiter auf.</p></div>
+  </div>
+  <p class="src">Grundlagen: Vulnerabilitäts-Stress-Modell (Zubin &amp; Spring, 1977) · Salienz-Hypothese der Psychose (Kapur, 2003) · Toleranzfenster (Siegel, 1999). Die Bilder sind bewusst vereinfacht und ersetzen keine Fachliteratur. Das Fallbeispiel ist erfunden.</p>
+</div></section>
+
+<script>
+{
+const COL={water:'#5cc8e0',deep:'#1f6f84',coral:'#ff6b4a',sand:'#f2d49b',ink:'#eef6f5',dim:'rgba(238,246,245,.6)',line:'rgba(238,246,245,.22)',bg:'#0a2a34'};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=i=>document.getElementById(i);
+const R=Math.random;
+const FONT='"Atkinson Hyperlegible",system-ui,sans-serif';
+
+function stage(id){
+  const c=$(id),ctx=c.getContext('2d'),o={c,ctx,w:0,h:0};
+  const ro=new ResizeObserver(()=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;o.w=r.width;o.h=r.height;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0)});
+  ro.observe(c);return o;
+}
+function setStatus(el,text,cls){if(el.textContent!==text)el.textContent=text;el.className='status '+(cls||'')}
+function txt(ctx,s,x,y,size,color,align,bold){ctx.font=(bold?'700 ':'')+size+'px '+FONT;ctx.fillStyle=color;ctx.textAlign=align||'left';ctx.fillText(s,x,y)}
+
+/* ---------- Szene 1: Stressfass ---------- */
+const s1=stage('c1');
+const F={stress:0,drops:[],spill:[],crisis:0,t:0,timers:[]};
+const STRESS=['Prüfungsstress','Trennung','Schlafmangel','Cannabis','Streit','Umzug','Lärm','Verlust'];
+$('drops1').innerHTML=STRESS.map(s=>`<button data-l="${s}">${s}</button>`).join('');
+$('drops1').addEventListener('click',e=>{const b=e.target.closest('button');if(b)addDrop(b.dataset.l)});
+const base=()=>$('vuln').value/100*0.6;
+function geo(){const w=s1.w,h=s1.h,bw=Math.min(230,w*0.4),bh=h*0.6;return{bw,bh,bx:w*0.44-bw/2,by:h*0.3,bot:h*0.3+bh}}
+function addDrop(label){const g=geo();F.drops.push({label,amt:0.13,x:g.bx+g.bw*(0.2+R()*0.6),y:-10,vy:0})}
+function barrelPath(ctx,g){const b=g.bw*0.07;ctx.beginPath();ctx.moveTo(g.bx,g.by);ctx.quadraticCurveTo(g.bx-b,(g.by+g.bot)/2,g.bx,g.bot);ctx.lineTo(g.bx+g.bw,g.bot);ctx.quadraticCurveTo(g.bx+g.bw+b,(g.by+g.bot)/2,g.bx+g.bw,g.by);ctx.closePath()}
+function step1(){
+  const g=geo(),bs=base(),res=$('res').value/100;F.t++;
+  for(const d of F.drops){d.vy+=0.28;d.y+=d.vy}
+  const surf=g.bot-(bs+F.stress)*g.bh;
+  F.drops=F.drops.filter(d=>{if(d.y>=surf){F.stress+=d.amt;for(let i=0;i<6;i++)F.spill.push({x:d.x,y:surf,vx:(R()-.5)*3,vy:-R()*3,l:30,c:COL.water});return false}return true});
+  F.stress=Math.max(0,F.stress-res*0.0011);
+  if(bs+F.stress>1){F.stress=1-bs;F.crisis=200;if(F.t%2==0)for(const side of[0,1])F.spill.push({x:side?g.bx+g.bw:g.bx,y:g.by,vx:(side?1:-1)*(1+R()*2),vy:-R()*1.5,l:70,c:COL.coral})}
+  if(F.crisis>0&&bs+F.stress<0.97)F.crisis--;
+  for(const p of F.spill){p.vy+=0.2;p.x+=p.vx;p.y+=p.vy;p.l--}
+  F.spill=F.spill.filter(p=>p.l>0&&p.y<s1.h);
+}
+function draw1(){
+  const {ctx,w,h}=s1;if(!w)return;const g=geo(),bs=base(),lvl=bs+F.stress,res=$('res').value/100;
+  ctx.clearRect(0,0,w,h);
+  // Boden
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(g.bx+g.bw/2,g.bot+6,g.bw*0.62,10,0,0,7);ctx.fill();
+  // Fass Hintergrund
+  barrelPath(ctx,g);ctx.fillStyle='#173f4a';ctx.fill();
+  ctx.save();barrelPath(ctx,g);ctx.clip();
+  // Wasser (Stress)
+  const sy=g.bot-lvl*g.bh;
+  ctx.fillStyle=F.crisis>0?COL.coral:COL.water;ctx.globalAlpha=0.9;ctx.beginPath();ctx.moveTo(g.bx-20,g.bot);
+  for(let x=g.bx-20;x<=g.bx+g.bw+20;x+=6)ctx.lineTo(x,sy+Math.sin(x/18+F.t/9)*3);
+  ctx.lineTo(g.bx+g.bw+20,g.bot);ctx.fill();ctx.globalAlpha=1;
+  // Sockel (Vulnerabilität)
+  const vy=g.bot-bs*g.bh;
+  ctx.fillStyle=COL.deep;ctx.fillRect(g.bx-20,vy,g.bw+40,g.bot-vy);
+  ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=2;
+  for(let x=g.bx-g.bh;x<g.bx+g.bw;x+=14){ctx.beginPath();ctx.moveTo(x,g.bot);ctx.lineTo(x+(g.bot-vy),vy);ctx.stroke()}
+  // Licht
+  const gr=ctx.createLinearGradient(g.bx,0,g.bx+g.bw,0);gr.addColorStop(0,'rgba(255,255,255,.10)');gr.addColorStop(.35,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(0,0,0,.25)');
+  ctx.fillStyle=gr;ctx.fillRect(g.bx-20,g.by,g.bw+40,g.bh);
+  ctx.restore();
+  // Reifen
+  ctx.strokeStyle='#5d4632';ctx.lineWidth=7;
+  for(const f of[0.12,0.88]){ctx.beginPath();const y=g.by+g.bh*f,b=g.bw*0.07*Math.sin(Math.PI*f);ctx.moveTo(g.bx-b,y);ctx.lineTo(g.bx+g.bw+b,y);ctx.stroke()}
+  barrelPath(ctx,g);ctx.lineWidth=F.crisis>0?5:3;ctx.strokeStyle=F.crisis>0?COL.coral:'#8a6a4c';ctx.stroke();
+  // Belastungsgrenze
+  ctx.setLineDash([6,6]);ctx.strokeStyle=COL.coral;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.bx-14,g.by);ctx.lineTo(g.bx+g.bw+14,g.by);ctx.stroke();ctx.setLineDash([]);
+  txt(ctx,'Belastungsgrenze',g.bx+g.bw+18,g.by+5,13,COL.coral,'left',true);
+  if(bs>0.08)txt(ctx,'Verletzlichkeit',g.bx+g.bw/2,g.bot-bs*g.bh/2+5,14,COL.ink,'center',true);
+  if(F.stress>0.08)txt(ctx,'Belastung',g.bx+g.bw/2,sy+(vy-sy)/2+5,14,'#062029','center',true);
+  // Hahn
+  const tx=g.bx+g.bw+4,ty=g.bot-22;
+  ctx.fillStyle='#9aa7a9';ctx.fillRect(tx,ty-5,22,10);ctx.fillRect(tx+16,ty-5,6,18);
+  if(res>0&&F.stress>0.005){ctx.strokeStyle=COL.water;ctx.lineWidth=1+res*6;ctx.beginPath();ctx.moveTo(tx+19,ty+13);ctx.lineTo(tx+19,g.bot+8);ctx.stroke()}
+  txt(ctx,'Abfluss: Bewältigung',tx+30,ty+4,13,COL.dim,'left');
+  // Tropfen
+  for(const d of F.drops){ctx.fillStyle=COL.water;ctx.beginPath();ctx.arc(d.x,d.y,8,0,7);ctx.moveTo(d.x-7,d.y-3);ctx.lineTo(d.x,d.y-17);ctx.lineTo(d.x+7,d.y-3);ctx.fill();txt(ctx,d.label,d.x+14,d.y+5,14,COL.ink,'left',true)}
+  for(const p of F.spill){ctx.fillStyle=p.c;ctx.globalAlpha=Math.min(1,p.l/30);ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill()}
+  ctx.globalAlpha=1;
+  if(F.crisis>0)txt(ctx,'KRISE',g.bx+g.bw/2,g.by-18,22,COL.coral,'center',true);
+  const st=$('st1');
+  if(F.crisis>0)setStatus(st,'Das Fass läuft über: Krise – z. B. Psychose, Erregungszustand, Gefühlsausbruch, Suizidgedanken.','bad');
+  else if(lvl>0.85)setStatus(st,'Kurz vor dem Überlaufen. Jetzt reicht ein kleiner Tropfen. Frühwarnzeichen ernst nehmen!','warn');
+  else if(lvl>0.6)setStatus(st,'Angespannt: schlechter Schlaf, Reizbarkeit, Rückzug – erste Frühwarnzeichen.','warn');
+  else setStatus(st,'Stabil: Es ist noch Platz für Belastungen des Alltags.');
+}
+function setVal(id,v){$(id).value=v}
+function reset1(){F.timers.forEach(clearTimeout);F.timers=[];F.stress=0;F.drops=[];F.spill=[];F.crisis=0;$('cap1').textContent='';setVal('vuln',35);setVal('res',20)}
+$('reset1').onclick=reset1;
+$('play1').onclick=()=>{
+  reset1();const cap=$('cap1');
+  const story=[
+    [0,()=>{setVal('vuln',55);setVal('res',0)},'Jonas, 22: Seine Mutter hatte eine Psychose, er selbst war als Kind oft allein. Sein Fass ist schon zu einem Drittel voll – das ist seine Verletzlichkeit.'],
+    [3500,()=>addDrop('Prüfungsstress'),'Die Abschlussprüfung steht an. Der Spiegel steigt, aber es ist noch Platz.'],
+    [6500,()=>addDrop('Trennung'),'Seine Freundin trennt sich von ihm.'],
+    [9000,()=>addDrop('Cannabis'),'Er kifft, um abzuschalten. Cannabis erhöht das Psychoserisiko zusätzlich.'],
+    [11500,()=>{addDrop('Schlafmangel');setTimeout(()=>addDrop('Schlafmangel'),700)},'Er schläft kaum noch, zieht sich zurück, wird misstrauisch. Das sind Frühwarnzeichen.'],
+    [15000,()=>addDrop('Streit'),'Ein Streit mit dem Vater – der letzte Tropfen.'],
+    [17000,()=>{},'Das Fass läuft über: Jonas hört Stimmen und glaubt, verfolgt zu werden. Nicht der Streit hat die Psychose verursacht – er war nur der letzte Tropfen.'],
+    [23000,()=>setVal('res',85),'Die Behandlung öffnet den Abfluss: Medikation, Schlaf, Struktur, Gespräche, Angehörigenarbeit. Der Spiegel sinkt.'],
+    [30000,()=>{},'Die Verletzlichkeit bleibt. Deshalb lernt Jonas seine Frühwarnzeichen kennen – und was seinen Abfluss offen hält.']
+  ];
+  for(const [t,fn,c] of story)F.timers.push(setTimeout(()=>{fn();cap.textContent=c},t));
+};
+
+/* ---------- Szene 2: Reizfilter ---------- */
+const s2=stage('c2');
+const P={ps:[],t:0,thought:0,cap:''};
+const WORDS=['Hupe','Blick','Lachen','Rot','Radio','Schritte','Tür','Handy','Zahl 7','Husten','Licht','Hund'];
+const VOICES=['Stimme','„Du bist schuld“','„Sie sehen dich“','Flüstern'];
+const WAHN=['„Das Lachen gilt mir.“','„Die Zahl 7 ist ein Zeichen.“','„Im Radio reden sie über mich.“','„Der Blick war eine Warnung.“'];
+const PRE=[['Gesund',12,'Der Filter lässt nur durch, was gerade wichtig ist. Der Rest rauscht vorbei.'],['Vorbote (Prodrom)',45,'Wochen vor der Psychose: alles wirkt lauter und greller. Unruhe, Schlafstörung, ein Gefühl von „irgendwas stimmt nicht“.'],['Akute Psychose',90,'Der Filter ist offen. Zufällige Reize leuchten auf und werden verknüpft: Daraus entsteht ein Wahn. Eigene Gedanken klingen wie fremde Stimmen.'],['Mit Neuroleptikum',30,'Neuroleptika blockieren Dopamin-Rezeptoren: Der Filter wird wieder dichter. Nebenwirkung: Antrieb und Freude können mitgedämpft werden.']];
+$('pre2').innerHTML=PRE.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+$('pre2').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.i];setVal('dop',p[1]);$('cap2').textContent=p[2]});
+function step2(){
+  const {w,h}=s2;if(!w)return;const d=$('dop').value/100,fx=w*0.42,hx=w*0.74,hy=h*0.52,hr=Math.min(w*0.2,h*0.36);P.t++;
+  if(R()<0.45)P.ps.push({x:-10,y:h*0.1+R()*h*0.8,vx:1.6+R()*1.6,vy:(R()-.5)*0.4,s:'out',l:1,word:R()<0.22?WORDS[R()*WORDS.length|0]:null});
+  if(d>0.6&&R()<(d-0.6)*0.05){const a=R()*7,r=R()*hr*0.6;P.ps.push({x:hx+Math.cos(a)*r,y:hy+Math.sin(a)*r,tx:hx+Math.cos(a)*r,ty:hy+Math.sin(a)*r,s:'in',l:1,sal:true,inner:true,word:VOICES[R()*VOICES.length|0]})}
+  for(const p of P.ps){
+    if(p.s==='out'){p.x+=p.vx;p.y+=p.vy;if(p.x>=fx){if(R()<0.06+0.82*d){p.s='in';const a=R()*7,r=Math.sqrt(R())*hr*0.8;p.tx=hx+Math.cos(a)*r;p.ty=hy+Math.sin(a)*r;p.sal=R()<d*d*0.85}else{p.s='rej';p.vx=-p.vx*0.4;p.vy=(R()-.5)*2}}}
+    else if(p.s==='rej'){p.x+=p.vx;p.y+=p.vy;p.l-=0.03}
+    else{p.x+=(p.tx-p.x)*0.05;p.y+=(p.ty-p.y)*0.05;p.l-=p.sal?0.004:0.008}
+  }
+  P.ps=P.ps.filter(p=>p.l>0&&p.x<w+20);
+}
+function draw2(){
+  const {ctx,w,h}=s2;if(!w)return;const d=$('dop').value/100,fx=w*0.42,hx=w*0.74,hy=h*0.52,hr=Math.min(w*0.2,h*0.36);
+  ctx.clearRect(0,0,w,h);
+  txt(ctx,'Umwelt',14,26,15,COL.ink,'left',true);txt(ctx,'tausende Reize pro Sekunde',14,46,13,COL.dim,'left');
+  // Kopf
+  ctx.fillStyle='#163f4b';ctx.beginPath();ctx.arc(hx,hy,hr,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(hx-hr*0.96,hy-hr*0.1);ctx.lineTo(hx-hr*1.16,hy+hr*0.18);ctx.lineTo(hx-hr*0.92,hy+hr*0.3);ctx.fill();
+  ctx.fillStyle='#163f4b';ctx.fillRect(hx-hr*0.35,hy+hr*0.8,hr*0.8,h-(hy+hr*0.8));
+  ctx.strokeStyle=d>0.65?COL.coral:COL.line;ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx,hy,hr,0,7);ctx.stroke();
+  txt(ctx,'Bewusstsein',hx,hy-hr-12,15,COL.ink,'center',true);
+  // Filter
+  const gap=4+d*34,seg=Math.max(6,30-d*22);
+  ctx.strokeStyle=COL.sand;ctx.lineWidth=6;ctx.lineCap='round';
+  for(let y=70;y<h-20;y+=seg+gap){ctx.beginPath();ctx.moveTo(fx,y);ctx.lineTo(fx,Math.min(y+seg,h-20));ctx.stroke()}
+  ctx.lineCap='butt';
+  txt(ctx,'Reizfilter',fx,30,15,COL.sand,'center',true);if(w>640)txt(ctx,'gesteuert u. a. über Dopamin',fx,50,13,COL.dim,'center');
+  // Verknüpfungen (Wahn)
+  const sal=P.ps.filter(p=>p.s==='in'&&p.sal);
+  if(sal.length>1){ctx.strokeStyle='rgba(255,107,74,.45)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=1;i<sal.length;i++){ctx.moveTo(sal[i-1].x,sal[i-1].y);ctx.lineTo(sal[i].x,sal[i].y)}ctx.stroke()}
+  for(const p of P.ps){
+    ctx.globalAlpha=Math.max(0,Math.min(1,p.l));
+    if(p.sal){ctx.fillStyle='rgba(255,107,74,.25)';ctx.beginPath();ctx.arc(p.x,p.y,9,0,7);ctx.fill();ctx.fillStyle=COL.coral}else ctx.fillStyle=p.s==='rej'?COL.dim:COL.water;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.sal?4:3,0,7);ctx.fill();
+    if(p.word)txt(ctx,p.word,p.x+8,p.y-6,13,p.sal?COL.coral:COL.ink,'left',p.inner);
+  }
+  ctx.globalAlpha=1;
+  if(d>0.65&&sal.length>3){if(P.t%200===0)P.thought=(P.thought+1)%WAHN.length;
+    const s=WAHN[P.thought];ctx.font='700 15px '+FONT;const tw=ctx.measureText(s).width,bx=Math.max(8,Math.min(w-tw-24,hx-tw/2-8)),by=h-46;
+    ctx.fillStyle=COL.ink;ctx.beginPath();ctx.roundRect(bx,by,tw+16,32,10);ctx.fill();txt(ctx,s,bx+8,by+21,15,'#0a2a34','left',true)}
+  const st=$('st2');
+  if(d>0.65)setStatus(st,'Psychose: Zufälliges bekommt Bedeutung (Wahn), innere Gedanken wirken wie äußere Stimmen (Halluzination).','bad');
+  else if(d>0.35)setStatus(st,'Reizoffenheit: Alles wird lauter und wichtiger. Angst, Unruhe, Schlaflosigkeit, Misstrauen.','warn');
+  else setStatus(st,'Gesunde Filterung: Wichtiges kommt durch, Unwichtiges bleibt draußen.');
+}
+
+/* ---------- Szene 3: Toleranzfenster ---------- */
+const s3=stage('c3');
+const T={a:0.5,v:0,hist:[],co:0,conf:0};
+const ACTS=[['Auslöser: Kränkung, Nein, Lärm',()=>{T.v+=0.045},'Ein Auslöser trifft auf ein enges Fenster: Die Erregung schießt hoch. Von außen wirkt das „überzogen“ – innen ist es Alarm.'],
+ ['Konfrontation: laut, drängend',()=>{T.conf=150;T.v+=0.025},'Laute Ansagen, Argumentieren, Umringen: In der Übererregung wirkt das wie neue Bedrohung. Die Kurve steigt weiter – Eskalation.'],
+ ['Ruhige Begleitung',()=>{T.co=260;T.conf=0},'Co-Regulation: ruhige, tiefe Stimme, Abstand, ein Gegenüber statt vieler, einfache Wahlmöglichkeiten. Die Erregung findet zurück ins Fenster.'],
+ ['Überflutung bis Erstarrung',()=>{T.v-=0.05},'Manche reagieren nicht mit Kampf, sondern mit Abschalten: leerer Blick, nicht ansprechbar, Dissoziation. Auch das ist außerhalb des Fensters.']];
+$('act3').innerHTML=ACTS.map((a,i)=>`<button data-i="${i}" class="${i==2?'main':''}">${a[0]}</button>`).join('');
+$('act3').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=ACTS[b.dataset.i];a[1]();$('cap3').textContent=a[2]});
+const hw=()=>$('win').value/100*0.3;
+function step3(){
+  const top=0.5+hw(),bot=0.5-hw();let k=0.012,target=0.5,push=(R()-.5)*0.004;
+  if(T.a>top){k=0.0015;push+=0.0006}else if(T.a<bot){k=0.003}
+  if(T.conf>0){T.conf--;push+=0.0016;k*=0.3}
+  if(T.co>0){T.co--;k+=0.02;target=0.47}
+  T.v=T.v*0.9+k*(target-T.a)+push;T.a=Math.max(0.03,Math.min(0.97,T.a+T.v));
+  if(T.a>=0.97||T.a<=0.03)T.v*=-0.3;
+  T.hist.push(T.a);const n=Math.ceil((s3.w||600)/2)+2;if(T.hist.length>n)T.hist.splice(0,T.hist.length-n);
+}
+function draw3(){
+  const {ctx,w,h}=s3;if(!w)return;const top=0.5+hw(),bot=0.5-hw(),pad=16,Y=a=>pad+(1-a)*(h-2*pad);
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='rgba(255,107,74,.16)';ctx.fillRect(0,0,w,Y(top));
+  ctx.fillStyle='rgba(92,200,224,.14)';ctx.fillRect(0,Y(top),w,Y(bot)-Y(top));
+  ctx.fillStyle='rgba(169,198,200,.10)';ctx.fillRect(0,Y(bot),w,h-Y(bot));
+  ctx.strokeStyle=COL.line;ctx.lineWidth=1.5;for(const v of[top,bot]){ctx.beginPath();ctx.moveTo(0,Y(v));ctx.lineTo(w,Y(v));ctx.stroke()}
+  txt(ctx,'Übererregung',14,30,16,COL.coral,'left',true);txt(ctx,'Wut, Panik, Schreien, Gefühlsausbruch',14,50,13,COL.dim,'left');
+  const mid=(Y(top)+Y(bot))/2;txt(ctx,'Toleranzfenster',14,mid-2,16,COL.water,'left',true);if(Y(bot)-Y(top)>50)txt(ctx,'fühlen und denken zugleich',14,mid+18,13,COL.dim,'left');
+  txt(ctx,'Untererregung',14,h-40,16,COL.dim,'left',true);txt(ctx,'Erstarrung, Leere, Dissoziation',14,h-20,13,COL.dim,'left');
+  const H=T.hist,x0=w-H.length*2;ctx.lineWidth=3.5;ctx.lineJoin='round';
+  for(let i=1;i<H.length;i++){const a=H[i];ctx.strokeStyle=a>top?COL.coral:a<bot?'#9fb3b5':COL.water;ctx.beginPath();ctx.moveTo(x0+(i-1)*2,Y(H[i-1]));ctx.lineTo(x0+i*2,Y(a));ctx.stroke()}
+  const a=T.a,cx=w-14,cy=Y(a),c=a>top?COL.coral:a<bot?'#9fb3b5':COL.water;
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,8,0,7);ctx.fill();ctx.strokeStyle=COL.ink;ctx.lineWidth=2;ctx.stroke();
+  const st=$('st3');
+  if(a>top)setStatus(st,'Übererregung: Das „Denkhirn“ ist offline. Argumente kommen jetzt nicht an – Sicherheit, Abstand und eine ruhige Stimme schon.','bad');
+  else if(a<bot)setStatus(st,'Untererregung: abgeschaltet, kaum erreichbar. Ansprechen mit Namen, Orientierung geben, Zeit lassen.','warn');
+  else setStatus(st,'Im Fenster: Die Person kann Gefühle spüren und trotzdem nachdenken, zuhören, absprechen.');
+}
+
+/* ---------- Tabs & Schleife ---------- */
+const SC={stressfass:[step1,draw1],reizfilter:[step2,draw2],toleranzfenster:[step3,draw3]};
+let cur='stressfass';
+function show(id){if(!SC[id])id='stressfass';cur=id;for(const k in SC){$(k).hidden=k!==id;$('t-'+k).setAttribute('aria-selected',k===id)}}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.s);show(b.dataset.s)}});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+let last=0;
+function loop(t){
+  const [st,dr]=SC[cur];
+  if(!reduce||t-last>120){st();if(reduce){last=t}}
+  dr();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
